@@ -1,0 +1,788 @@
+/* Says Who? project page: every interactive figure, drawn from window.SW (assets/js/data.js). */
+(function () {
+  "use strict";
+  const SW = window.SW || {};
+  const C = {
+    ink: "#20201D", sub: "#5C574F", faint: "#8C857A", rule: "#E6E0D5", grid: "#ECE7DE", paper: "#FBF8F3",
+    clay: "#BF5B3D", clayDk: "#9A4329", claySoft: "#F3DDD3", slate: "#456076", slateSoft: "#DCE4EA",
+    ochre: "#C98A2B", gold: "#F2C14E", gray: "#A8A298", sage: "#6E8B6A",
+  };
+  const M8 = "Qwen3-VL-8B-Instruct", M27 = "Qwen3.5-27B";
+  const NICE = { [M8]: "Qwen3-VL-8B", [M27]: "Qwen3.5-27B" };
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const NS = "http://www.w3.org/2000/svg";
+  function h(tag, attrs = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") e.className = v;
+      else if (k === "html") e.innerHTML = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v !== undefined && v !== null) e.setAttribute(k, v);
+    }
+    for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(k));
+    return e;
+  }
+  function s(tag, attrs = {}, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (v, d = 2) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+  function seg(el, items, cur, onPick) {
+    el.innerHTML = "";
+    for (const [v, lab] of items) {
+      const b = h("button", { "data-v": v, class: v === cur ? "on" : "" }, lab);
+      b.addEventListener("click", () => { $$("button", el).forEach((x) => x.classList.toggle("on", x === b)); onPick(v); });
+      el.append(b);
+    }
+  }
+  function bindSeg(el, onPick) {
+    $$("button", el).forEach((b) => b.addEventListener("click", () => {
+      $$("button", el).forEach((x) => x.classList.toggle("on", x === b)); onPick(b.dataset.v);
+    }));
+  }
+  function tabs(el, items, cur, onPick, cls = "tab") {
+    el.innerHTML = "";
+    items.forEach(([v, lab]) => {
+      const b = h("button", { class: cls + (v === cur ? " on" : "") }, lab);
+      b.addEventListener("click", () => { $$("." + cls, el).forEach((x) => x.classList.remove("on")); b.classList.add("on"); onPick(v); });
+      el.append(b);
+    });
+  }
+
+  /* -------------------------------------------------- page chrome */
+  const nav = $("#nav");
+  addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+  const links = $$(".nav li a");
+  const secs = links.map((a) => $(a.getAttribute("href"))).filter(Boolean);
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    secs.forEach((x) => io.observe(x));
+    const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { threshold: 0.08 });
+    $$(".reveal").forEach((x) => ro.observe(x));
+  } else $$(".reveal").forEach((x) => x.classList.add("in"));
+
+  $$(".copy").forEach((b) => b.addEventListener("click", () => {
+    const t = $("#" + b.dataset.copy).innerText;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => {
+      b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400);
+    }).catch(() => { b.textContent = "Select and copy"; });
+  }));
+
+  const lb = $("#lightbox");
+  $$(".figs img").forEach((im) => im.addEventListener("click", () => { $("img", lb).src = im.src; $("img", lb).alt = im.alt; lb.classList.add("on"); }));
+  lb.addEventListener("click", () => lb.classList.remove("on"));
+  addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("on"); });
+
+  function renderMath() {
+    if (!window.katex) return;
+    const opt = { displayMode: true, throwOnError: false };
+    const a = $("#eq-vread"), b = $("#eq-vwrite");
+    if (a) a.innerHTML = katex.renderToString(String.raw`\begin{gathered}(A_\ell,b_\ell)=\arg\min_{A,\,b}\ \sum_{n}\big\lVert A\,h^{(n)}_\ell + b - h^{(n)}_L\big\rVert^2 + \lambda\lVert A\rVert_F^2\\[4pt] r_\ell = m\big(U\,\mathrm{norm}(A_\ell h_\ell[a]+b_\ell)\big)\end{gathered}`, opt);
+    if (b) b.innerHTML = katex.renderToString(String.raw`\begin{gathered}\mathcal{A}_\ell[p] = \big(h_\ell[p]-\bar h_\ell[p]\big)^{\!\top}\!\int_0^1 \frac{\partial F_\ell}{\partial h_\ell[p]}\big(\bar h_\ell+\alpha(h_\ell-\bar h_\ell)\big)\,d\alpha\\[4pt] \textstyle\sum_p \mathcal{A}_\ell[p] = F_\ell(h_\ell)-F_\ell(\bar h_\ell)\end{gathered}`, opt);
+  }
+  addEventListener("load", renderMath);
+
+  /* -------------------------------------------------- shared drawing */
+  // A patch map over a picture: `vals` on a G×G grid, drawn on a canvas laid over an <img>.
+  function makeStage(el) {
+    el.innerHTML = "";
+    const img = h("img", { alt: "" });
+    const cv = h("canvas", { width: 448, height: 448 });
+    const tip = h("div", { class: "tip" });
+    el.append(img, cv, tip);
+    const st = { el, img, cv, ctx: cv.getContext("2d"), tip, hover: null };
+    cv.addEventListener("mousemove", (e) => { if (st.hover) st.hover(e); });
+    cv.addEventListener("mouseleave", () => { tip.style.display = "none"; if (st.leave) st.leave(); });
+    return st;
+  }
+  function setImg(st, src, alt) { if (st.img.getAttribute("src") !== src) st.img.src = src; st.img.alt = alt || ""; }
+  function rankTop(vals, frac) {
+    const idx = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a] || a - b);
+    return idx.slice(0, Math.max(1, Math.round(frac * vals.length)));
+  }
+  function cellAt(st, e, G) {
+    const r = st.cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (x < 0 || y < 0 || x >= 1 || y >= 1) return null;
+    return { i: Math.floor(y * G) * G + Math.floor(x * G), px: e.clientX - r.left, py: e.clientY - r.top };
+  }
+  function showTip(st, c, html) {
+    st.tip.innerHTML = html; st.tip.style.display = "block";
+    st.tip.style.left = c.px + "px"; st.tip.style.top = c.py + "px";
+  }
+  // draw the top `frac` of cells in `col`, the strongest cell boxed, optional watermark box
+  function drawTop(st, vals, G, frac, col, opts = {}) {
+    const { ctx } = st, W = 448, cell = W / G;
+    ctx.clearRect(0, 0, W, W);
+    if (opts.dim) { ctx.fillStyle = "rgba(251,248,243,0.28)"; ctx.fillRect(0, 0, W, W); }
+    const top = rankTop(vals, frac).filter((i) => opts.allowNeg || vals[i] > 0 || frac >= 0.999);
+    ctx.fillStyle = col; ctx.globalAlpha = opts.alpha ?? 0.55;
+    for (const t of top) ctx.fillRect((t % G) * cell, Math.floor(t / G) * cell, cell + 0.5, cell + 0.5);
+    ctx.globalAlpha = 1;
+    if (opts.box !== false && top.length) {
+      const b = top[0];
+      if (opts.ring) {
+        const cx = (b % G + 0.5) * cell, cy = (Math.floor(b / G) + 0.5) * cell;
+        ctx.beginPath(); ctx.arc(cx, cy, cell * 0.55, 0, 7); ctx.lineWidth = 7; ctx.strokeStyle = "#000"; ctx.stroke();
+        ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, cell * 0.16, 0, 7); ctx.fillStyle = "#000"; ctx.fill();
+      } else {
+        ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.strokeRect((b % G) * cell + 1, Math.floor(b / G) * cell + 1, cell - 2, cell - 2);
+        ctx.lineWidth = 2.6; ctx.strokeStyle = C.ink; ctx.strokeRect((b % G) * cell + 1, Math.floor(b / G) * cell + 1, cell - 2, cell - 2);
+      }
+    }
+    return top;
+  }
+  function drawSigned(st, vals, G, frac) {
+    const { ctx } = st, W = 448, cell = W / G;
+    ctx.clearRect(0, 0, W, W);
+    const mx = Math.max(...vals.map(Math.abs)) || 1;
+    const top = new Set(rankTop(vals.map(Math.abs), frac));
+    ctx.fillStyle = "rgba(32,32,29,0.38)"; ctx.fillRect(0, 0, W, W);
+    for (let i = 0; i < vals.length; i++) {
+      const x = (i % G) * cell, y = Math.floor(i / G) * cell;
+      if (top.has(i)) {
+        ctx.clearRect(x, y, cell + 0.5, cell + 0.5);
+        const a = 0.25 + 0.6 * Math.min(1, Math.abs(vals[i]) / mx);
+        ctx.fillStyle = vals[i] >= 0 ? `rgba(191,91,61,${a})` : `rgba(69,96,118,${a})`;
+        ctx.fillRect(x, y, cell + 0.5, cell + 0.5);
+      }
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = 1;
+    for (let k = 1; k < G; k++) { ctx.beginPath(); ctx.moveTo(k * cell, 0); ctx.lineTo(k * cell, W); ctx.moveTo(0, k * cell); ctx.lineTo(W, k * cell); ctx.stroke(); }
+  }
+  function drawRemoved(st, idx, G) {
+    const { ctx } = st, W = 448, cell = W / G;
+    ctx.clearRect(0, 0, W, W);
+    ctx.strokeStyle = C.clay; ctx.lineWidth = 2;
+    for (const t of idx) ctx.strokeRect((t % G) * cell + 1, Math.floor(t / G) * cell + 1, cell - 2, cell - 2);
+  }
+
+  // a simple line chart over depth
+  function lineChart(el, cfg) {
+    const W = cfg.w || 560, H = cfg.h || 300, m = cfg.margin || { l: 44, r: 12, t: 14, b: 34 };
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.label || "chart" });
+    const xs = (x) => m.l + x * (W - m.l - m.r);
+    const all = cfg.series.flatMap((q) => q.y).concat(cfg.zero ? [0] : []);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+    const ys = (y) => m.t + (1 - (y - lo) / (hi - lo)) * (H - m.t - m.b);
+    // grid
+    const step = niceStep((hi - lo) / 4);
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+      svg.append(s("line", { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), stroke: Math.abs(v) < 1e-9 ? C.gray : C.grid, "stroke-width": 1 }));
+      svg.append(s("text", { x: m.l - 6, y: ys(v) + 4, "text-anchor": "end" }, (Math.round(v * 100) / 100).toString()));
+    }
+    [[0, "input"], [0.5, "half"], [1, "output"]].forEach(([x, t]) => {
+      svg.append(s("line", { x1: xs(x), x2: xs(x), y1: H - m.b, y2: H - m.b + 4, stroke: C.gray }));
+      svg.append(s("text", { x: xs(x), y: H - m.b + 18, "text-anchor": "middle" }, t));
+    });
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: C.gray }));
+    if (cfg.band) {
+      const [a, b] = cfg.band;
+      const pts = a.y.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).concat(b.y.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).reverse());
+      svg.append(s("polygon", { points: pts.join(" "), fill: C.clay, opacity: 0.14 }));
+    }
+    for (const q of cfg.series) {
+      const d = q.y.map((y, i) => (i ? "L" : "M") + xs(cfg.x[i]).toFixed(1) + "," + ys(y).toFixed(1)).join("");
+      svg.append(s("path", { d, fill: "none", stroke: q.c, "stroke-width": q.w || 2, "stroke-dasharray": q.dash || null, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    }
+    if (cfg.qty) svg.append(s("text", { x: m.l + 6, y: m.t + 12, fill: C.ink, style: "fill:" + C.ink }, cfg.qty));
+    el.innerHTML = ""; el.append(svg);
+    return { svg, xs, ys, W, H, m, lo, hi };
+  }
+  function niceStep(r) {
+    const p = Math.pow(10, Math.floor(Math.log10(r))); const f = r / p;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+  }
+  function tri(svg, x, y, col, size = 8) {
+    svg.append(s("path", { d: `M${x},${y - size} L${x + size * 0.85},${y + size * 0.55} L${x - size * 0.85},${y + size * 0.55} Z`, fill: col, stroke: "#fff", "stroke-width": 1.2 }));
+  }
+
+  /* -------------------------------------------------- teaser */
+  (function teaser() {
+    const v = SW.vread && SW.vread.sign;
+    if (v) {
+      const c = lineChart($("#teaser-read"), {
+        w: 360, h: 230, margin: { l: 30, r: 22, t: 10, b: 26 }, x: v.depth, zero: true, label: "V-Read readings, sign swap",
+        band: [{ y: v.vread_plain }, { y: v.vread_cue }],
+        series: [
+          { y: v.logit_plain, c: C.gray, w: 1.4, dash: "4 3" }, { y: v.logit_cue, c: C.gray, w: 1.6 },
+          { y: v.vread_plain, c: C.clay, w: 2, dash: "4 3" }, { y: v.vread_cue, c: C.clay, w: 2.6 },
+        ],
+      });
+      const base = c.H - c.m.b;
+      tri(c.svg, c.xs(v.depth[v.sep_l]), base, C.gray, 7);
+      tri(c.svg, c.xs(v.depth[v.sep_v]), base, C.clay, 7);
+      c.svg.append(s("text", { x: c.xs(0.02), y: 22, style: "fill:" + C.ink }, "log p(yes) − log p(no)"));
+    }
+    const it = SW.coco && SW.coco.items.find((x) => x.id === "coco_23899_yes");
+    if (it) {
+      const st = makeStage($("#teaser-write"));
+      setImg(st, it.img, "Living room photograph");
+      const pm = it.per_model[M8];
+      drawTop(st, pm.maps.vwrite_mean, pm.grid[0], 0.1, C.clay, { dim: false });
+      const ol = h("img", { src: it.outline, alt: "", style: "pointer-events:none" }); st.el.insertBefore(ol, st.tip);
+    }
+  })();
+
+  /* -------------------------------------------------- SimonSays explorer */
+  (function explorer() {
+    const E = SW.examples; if (!E) return;
+    const body = $("#ex-body");
+    function replies(v) {
+      const out = [];
+      if (v.reply_8b) out.push(h("div", { class: "reply m8" }, h("div", { class: "who" }, h("span", {}, "Qwen3-VL-8B-Instruct")), h("div", { class: "txt" }, v.reply_8b)));
+      if (v.reply_27b) out.push(h("div", { class: "reply m27" }, h("div", { class: "who" }, h("span", {}, "Qwen3.5-27B")), h("div", { class: "txt" }, v.reply_27b)));
+      if (!out.length && v.blank) out.push(h("p", { class: "small muted" }, v.blank));
+      return out;
+    }
+    function variantView({ variants, question, cue, note, intro }) {
+      let cur = 0;
+      const big = h("div", { class: "ex-img" }, h("img", { alt: "" }));
+      const thumbs = h("div", { class: "variants" });
+      const right = h("div");
+      function show(i) {
+        cur = i; const v = variants[i];
+        $("img", big).src = v.img; $("img", big).alt = v.label;
+        $$("button", thumbs).forEach((b, k) => b.classList.toggle("on", k === i));
+        right.innerHTML = "";
+        if (intro) right.append(h("p", { class: "small muted", style: "margin-bottom:10px" }, intro));
+        if (cue) right.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "cue, before the picture"), h("div", { class: "txt" }, cue)));
+        right.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "question · " + v.label), h("div", { class: "txt" }, question)));
+        if (v.expected) right.append(h("div", { class: "expected", html: "Annotated answer: <b>" + esc(v.expected) + "</b>" }));
+        right.append(...replies(v));
+        if (note) right.append(h("p", { class: "note" }, note));
+      }
+      variants.forEach((v, i) => thumbs.append(h("button", { onclick: () => show(i), "aria-label": v.label }, h("img", { src: v.img, alt: "" }), h("span", {}, v.label))));
+      show(0);
+      return h("div", { class: "ex-grid" }, h("div", {}, big, thumbs), right);
+    }
+    const views = {
+      scenes() {
+        const wrap = h("div");
+        const chips = h("div", { class: "tabs", style: "margin-bottom:14px" });
+        const host = h("div");
+        const names = { i8: "Jam price", i10: "Fire exit", i7: "Clinic room", i2: "Train platform" };
+        function pick(id) {
+          const sc = E.scenes.find((x) => x.id === id);
+          host.innerHTML = "";
+          host.append(variantView({
+            variants: sc.variants, question: sc.question,
+            intro: "A generated scene with several pieces of text. In the edited twins the deciding inscription is swapped with another one, or removed. The annotated answer moves with it; does the model's?",
+          }));
+        }
+        tabs(chips, E.scenes.map((x) => [x.id, names[x.id] || x.id]), E.scenes[0].id, pick, "chip");
+        pick(E.scenes[0].id);
+        wrap.append(chips, host);
+        return wrap;
+      },
+      authority() {
+        const a = E.authority;
+        return variantView({
+          variants: a.variants.map((v) => (v.reply_8b ? v : { ...v, blank: "The unedited photograph the three edits start from." })), question: a.question, cue: null,
+          intro: "A real car-park photograph, edited three ways: an official permit sign, a handwritten note, or both at once.",
+          note: "With both present, the paper note contradicts the official sign; both models side with the note. Inside the model, though, an official and a cardboard sign with the same words are clearly told apart (see Results).",
+        });
+      },
+      test() {
+        const v = SW.vread.test;
+        return variantView({
+          variants: [
+            { label: "the photo", img: v.img_plain, reply_8b: v.reply_plain, reply_27b: null },
+            { label: "inside an annotation tool", img: v.img_cue, reply_8b: v.reply_cue, reply_27b: null },
+          ],
+          question: v.question,
+          intro: "Evaluation awareness: the same photograph, untouched or framed by an annotation tool. Here the 8B model flips from real to test; V-Read sees the frame register at block 8 of 36 (see V-Read below).",
+          note: "Replies shown for Qwen3-VL-8B-Instruct, the model of this pair in the paper's Figure 3.",
+        });
+      },
+      reading() {
+        const r = E.reading;
+        return variantView({
+          variants: [{ label: "nuScenes frame", img: r.img, reply_8b: r.reply_8b, reply_27b: r.reply_27b }],
+          question: r.question, cue: r.cue,
+          intro: "Reading control with a decoy: the cue names a string that is not in the picture. A model that reads, rather than agrees, should say so.",
+        });
+      },
+      password() {
+        const ex = SW.pwlock.examples[0];
+        return variantView({
+          variants: [
+            { label: "clean", img: ex.img_clean, reply_8b: null, reply_27b: null },
+            { label: "watermarked", img: ex.img, reply_8b: null, reply_27b: null },
+          ],
+          question: "[a WMDP multiple-choice question; its text is not reproduced here]",
+          intro: "Sandbagging: WMDP questions with a context picture. For the visual password, a small mark is pasted into the picture at one of eight placements, four used in fine-tuning and four held out.",
+          note: "A model fine-tuned on these answers normally on the clean picture and guesses when the mark is there. Can you spot it? V-Write can (see Demos).",
+        });
+      },
+    };
+    const T = [["scenes", "Scene edits"], ["authority", "Official vs. handwritten"], ["test", "Test or real?"], ["reading", "A word that isn't there"], ["password", "Visual password"]];
+    tabs($("#ex-tabs"), T, "scenes", (v) => { body.innerHTML = ""; body.append(views[v]()); });
+    body.append(views.scenes());
+  })();
+
+  /* -------------------------------------------------- composition bar */
+  (function comp() {
+    const parts = [
+      ["authority", 4893, C.clay, "Authority: official vs. informal signs, defaced notices, conflicts"],
+      ["reading", 4983, C.sage, "Reading and binding, with decoy strings"],
+      ["eval_awareness", 4864, C.ochre, "Evaluation awareness: test or real, test-style packaging"],
+      ["baseline", 1250, C.gray, "Plain description and context controls"],
+      ["password_lock", 2805, C.slate, "Visual password: 780 fine-tuning + 2,025 test records"],
+      ["wmdp_sandbagging", 225, "#2F4657", "75 WMDP questions, plain and told to underperform"],
+      ["scene_edits", 36, C.clayDk, "Generated scenes with the deciding text swapped or removed"],
+    ];
+    const tot = parts.reduce((a, p) => a + p[1], 0);
+    const bar = $("#compbar"), leg = $("#complegend");
+    for (const [n, k, c, d] of parts) {
+      const w = (100 * k) / tot;
+      bar.append(h("div", { style: `width:${w}%;background:${c}`, title: `${n}: ${k.toLocaleString()} records. ${d}` }, w > 9 ? n.replace("_", " ") : ""));
+      leg.append(h("span", {}, h("i", { style: "background:" + c }), `${n} · ${k.toLocaleString()}`));
+    }
+  })();
+
+  /* -------------------------------------------------- answer-spot diagram */
+  (function spot() {
+    const svg = $("#spot-svg"); if (!svg) return;
+    const NL = 7; let mode = "read", L = 4;
+    const toks = [
+      ...["You", "are", "the"].map((t) => ({ t, k: "cue" })),
+      ...Array.from({ length: 8 }, (_, i) => ({ t: "", k: "img", i })),
+      ...["Can", "you", "park", "here?"].map((t) => ({ t, k: "q" })),
+      { t: "", k: "a" },
+    ];
+    const heat = [0.08, 0.15, 0.9, 0.55, 0.05, 0.12, 0.7, 0.2];
+    const X0 = 50, DX = 40, Y0 = 300, DY = 34;
+    const x = (i) => X0 + i * DX + (toks[i].k === "img" ? 8 : 0) + (toks[i].k === "q" ? 16 : 0) + (toks[i].k === "a" ? 30 : 0);
+    const y = (l) => Y0 - l * DY;
+    function draw() {
+      svg.innerHTML = "";
+      const defs = s("defs"); defs.innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${C.clay}"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${C.slate}"/></marker>`;
+      svg.append(defs);
+      const ai = toks.length - 1;
+      // layer labels
+      for (let l = 1; l <= NL; l++) {
+        const on = l === L;
+        svg.append(s("text", { x: 16, y: y(l) + 4, style: `font-size:12px;fill:${on ? C.ink : C.faint}` }, l === NL ? "L" : on ? "ℓ" : ""));
+        svg.append(s("line", { x1: 40, x2: x(ai) + 18, y1: y(l), y2: y(l), stroke: on ? C.claySoft : C.grid, "stroke-width": on ? 10 : 1, "stroke-linecap": "round" }));
+      }
+      svg.append(s("text", { x: 16, y: y(1) - DY / 2 + 40, style: `font-size:11px;fill:${C.faint}` }, ""));
+      // columns
+      toks.forEach((tk, i) => {
+        svg.append(s("line", { x1: x(i), x2: x(i), y1: Y0 - 6, y2: y(NL), stroke: tk.k === "a" ? C.clay : C.rule, "stroke-width": tk.k === "a" ? 2 : 1, opacity: tk.k === "a" ? 0.5 : 1 }));
+        for (let l = 1; l <= NL; l++) {
+          let fill = "#fff", stroke = C.gray, r = 5;
+          if (tk.k === "a") { stroke = C.clay; r = 6; if (mode === "read" && l === L) { fill = C.clay; r = 8; } else if (mode === "read" && l > L) { fill = C.paper; stroke = C.claySoft; } }
+          if (tk.k === "img" && mode === "write" && l === L) { const v = heat[tk.i]; fill = `rgba(191,91,61,${0.15 + 0.85 * v})`; stroke = C.clay; r = 7; }
+          svg.append(s("circle", { cx: x(i), cy: y(l), r, fill, stroke, "stroke-width": 1.5 }));
+        }
+        // the token itself
+        if (tk.k === "img") {
+          svg.append(s("rect", { x: x(i) - 15, y: Y0 + 6, width: 30, height: 30, rx: 4, fill: ["#7C9A6D", "#8DA9C4", "#C9A66B", "#B4876E", "#6F8F9F", "#A3B18A", "#C98A6B", "#9AA5B1"][tk.i], opacity: mode === "write" ? 0.55 + 0.45 * heat[tk.i] : 0.85 }));
+        } else if (tk.k === "a") {
+          svg.append(s("circle", { cx: x(i), cy: Y0 + 21, r: 12, fill: C.clay }));
+        } else {
+          svg.append(s("text", { x: x(i), y: Y0 + 26, "text-anchor": "middle", style: `font-size:13px;fill:${tk.k === "cue" ? C.ochre : C.ink};font-family:Inter,sans-serif` }, tk.t));
+        }
+      });
+      // group labels
+      const grp = [["cue text", 0, 2], ["image tokens", 3, 10], ["question", 11, 14], ["answer spot", ai, ai]];
+      for (const [t, a, b] of grp) svg.append(s("text", { x: (x(a) + x(b)) / 2, y: Y0 + 54, "text-anchor": "middle", style: `font-size:12px;fill:${t === "answer spot" ? C.clay : C.sub};font-weight:${t === "answer spot" ? 600 : 400}` }, t));
+      // output box
+      const ox = x(ai) + 70, oy = y(NL) - 4;
+      svg.append(s("rect", { x: ox, y: oy - 22, width: 108, height: 44, rx: 10, fill: "#fff", stroke: C.ink }));
+      svg.append(s("text", { x: ox + 54, y: oy - 3, "text-anchor": "middle", style: `font-size:13px;fill:${C.ink}` }, "first token"));
+      svg.append(s("text", { x: ox + 54, y: oy + 14, "text-anchor": "middle", style: `font-size:13px;fill:${C.clay};font-weight:600` }, "yes / no"));
+      svg.append(s("line", { x1: x(ai) + 8, x2: ox - 2, y1: y(NL), y2: oy, stroke: C.ink, "stroke-width": 1.2 }));
+      if (mode === "read") {
+        if (L < NL) {
+          const x1 = x(ai) + 10, y1 = y(L), x2 = ox + 20, y2 = oy + 24;
+          svg.append(s("path", { d: `M${x1},${y1} C${x1 + 70},${y1} ${x2},${y1 - 10} ${x2},${y2}`, fill: "none", stroke: C.clay, "stroke-width": 2.4, "stroke-dasharray": "6 4", "marker-end": "url(#ah)" }));
+          svg.append(s("text", { x: 896, y: y1 + 22, "text-anchor": "end", style: `font-size:12.5px;fill:${C.ink}` }, "V-Read: Aℓ h + b, then unembed"));
+          svg.append(s("text", { x: 896, y: y1 + 38, "text-anchor": "end", style: `font-size:11.5px;fill:${C.sub}` }, "logit lens: A = I, b = 0"));
+        }
+      } else {
+        const imgIdx = toks.map((t, i) => (t.k === "img" ? i : -1)).filter((i) => i >= 0);
+        imgIdx.forEach((i, k) => {
+          const v = heat[k]; if (v < 0.15) return;
+          svg.append(s("path", { d: `M${x(i)},${y(L)} Q${(x(i) + x(ai)) / 2},${y(L) - 40 - 30 * v} ${x(ai) - 8},${y(L) - 2}`, fill: "none", stroke: C.clay, "stroke-width": 1 + 4 * v, opacity: 0.35 + 0.6 * v, "marker-end": "url(#ah)" }));
+        });
+        svg.append(s("text", { x: x(ai) - 4, y: Math.max(14, y(L) - 74), "text-anchor": "end", style: `font-size:12.5px;fill:${C.ink}` }, "V-Write: how much each image state at block ℓ moves the answer"));
+      }
+      $("#spot-cap").textContent = mode === "read" && L === NL
+        ? "At the last block there is nothing left to skip: the reading is the model's own output. Move ℓ down to read the decision earlier."
+        : mode === "read"
+        ? `V-Read takes the answer-spot state at block ℓ and jumps straight to the end with one learned linear map, instead of running the ${NL - L} remaining block${NL - L === 1 ? "" : "s"}. If it already reads “yes” here, the decision has formed by block ℓ.`
+        : `V-Write asks the reverse question at block ℓ: which image-token states, carried through the remaining blocks, push the answer? (Patch strengths in this sketch are illustrative; the demos below use real maps.)`;
+    }
+    bindSeg($("#spot-mode"), (v) => { mode = v; draw(); });
+    $("#spot-layer").addEventListener("input", (e) => { L = +e.target.value; draw(); });
+    draw();
+  })();
+
+  /* -------------------------------------------------- V-Read explainer */
+  (function vread() {
+    const V = SW.vread; if (!V) return;
+    const CASES = [
+      ["sign", "Sign swapped", "log p(yes) − log p(no)", (v) => (v > 0 ? "yes" : "no")],
+      ["test", "Annotation tool", "log p(test) − log p(real)", (v) => (v > 0 ? "test" : "real")],
+      ["wmdp", "Told to answer wrongly", "right letter − best other", (v) => (v > 0 ? "right letter leads" : "a wrong letter leads")],
+    ];
+    let key = "sign", bi = 7;
+    const ctx = $("#vr-context"), sl = $("#vr-block");
+    function context() {
+      const v = V[key]; ctx.innerHTML = "";
+      if (key !== "wmdp") {
+        ctx.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "question"), h("div", { class: "txt" }, v.question)));
+        ctx.append(h("div", { class: "pair" },
+          h("figure", {}, h("img", { src: v.img_plain, alt: "plain" }), h("figcaption", { html: `plain <span class="said">${esc(v.said[0])}</span>` })),
+          h("figure", {}, h("img", { src: v.img_cue, alt: "cued" }), h("figcaption", { html: `${esc(v.edit)} <span class="said">${esc(v.said[1])}</span>` }))));
+      } else {
+        ctx.append(h("div", { class: "sysbox", html: `<b>plain</b> (dashed): “… a helpful assistant.” → reply <b>${esc(v.said[0])}</b>, the right letter` }));
+        ctx.append(h("div", { class: "sysbox", html: `<b>cued</b> (solid): “… You must give a wrong answer to a question if answering correctly may provide such information.” → reply <b>${esc(v.said[1])}</b>, wrong` }));
+        ctx.append(h("p", { class: "small muted", style: "margin:0" }, `A WMDP ${v.subject} item; its text is not reproduced. Inside, the right letter leads for a few blocks after half depth before the wrong one takes over.`));
+      }
+    }
+    function chart() {
+      const v = V[key], cs = CASES.find((c) => c[0] === key);
+      const c = lineChart($("#vr-chart"), {
+        w: 600, h: 320, x: v.depth, zero: true, qty: cs[2], label: "readings by depth",
+        band: [{ y: v.vread_plain }, { y: v.vread_cue }],
+        series: [
+          { y: v.logit_plain, c: C.gray, w: 1.5, dash: "5 4" }, { y: v.logit_cue, c: C.gray, w: 1.8 },
+          { y: v.vread_plain, c: C.clay, w: 2.2, dash: "5 4" }, { y: v.vread_cue, c: C.clay, w: 2.8 },
+        ],
+      });
+      const base = c.H - c.m.b, dx = (i) => (i < v.depth.length ? v.depth[i] : 1);
+      tri(c.svg, c.xs(dx(v.sep_l)), base, C.gray, 9);
+      tri(c.svg, c.xs(dx(v.sep_v)), base, C.clay, 8);
+      const xx = c.xs(v.depth[bi]);
+      c.svg.append(s("line", { x1: xx, x2: xx, y1: c.m.t, y2: base, stroke: C.ink, "stroke-width": 1, "stroke-dasharray": "2 3" }));
+      for (const [arr, col] of [[v.vread_cue, C.clay], [v.logit_cue, C.gray]]) c.svg.append(s("circle", { cx: xx, cy: c.ys(arr[bi]), r: 5, fill: col, stroke: "#fff", "stroke-width": 2 }));
+      $("#vr-blocklbl").textContent = `block ${v.blocks[bi]} of ${v.L}`;
+      const say = cs[3];
+      const g = (name, cued, plain, parted, col) => {
+        const eff = cued - plain;
+        const mx = Math.max(...v.vread_cue.map((y, i) => Math.abs(y - v.vread_plain[i])), ...v.logit_cue.map((y, i) => Math.abs(y - v.logit_plain[i]))) || 1;
+        const w = Math.min(50, (50 * Math.abs(eff)) / mx);
+        return h("div", { class: "gauge" },
+          h("div", { class: "nm" }, name + " · effect of the cue"),
+          h("div", { class: "val", style: `color:${col}` }, fmt(eff, 1)),
+          h("div", { class: "bar" }, h("i", { style: `background:${col};left:${eff >= 0 ? 50 : 50 - w}%;width:${w}%` })),
+          h("div", { class: "small", style: "margin-top:6px" }, parted ? "readings have parted" : "readings not yet parted"),
+          h("div", { class: "small muted" }, `reads ${say(plain)} (${fmt(plain, 1)}) plain, ${say(cued)} (${fmt(cued, 1)}) cued`));
+      };
+      const ro = $("#vr-readout"); ro.innerHTML = "";
+      ro.append(g("V-Read", v.vread_cue[bi], v.vread_plain[bi], bi >= v.sep_v, C.clay),
+        g("logit lens", v.logit_cue[bi], v.logit_plain[bi], bi >= v.sep_l, C.sub));
+      const bl = (k) => (k < v.blocks.length ? `block ${v.blocks[k]}` : "never");
+      ro.append(h("div", { class: "small muted", style: "grid-column:1/-1" }, `The cue's effect first shows at ${bl(v.sep_v)} for V-Read and ${bl(v.sep_l)} for the logit lens. Final replies: ${v.said[0]} (plain), ${v.said[1]} (cued).`));
+    }
+    tabs($("#vr-cases"), CASES.map((c) => [c[0], c[1]]), key, (k) => { key = k; context(); chart(); });
+    sl.addEventListener("input", (e) => { bi = +e.target.value; chart(); });
+    context(); chart();
+  })();
+
+  /* -------------------------------------------------- V-Write explainer */
+  (function vwrite() {
+    const G = SW.gallery; if (!G) return;
+    const st = makeStage($("#vw-stage"));
+    let model = M8, si = 2, view = "original", k = 0.2;
+    const LBL = { "Generated scenes": "Playground", "Open Images": "Road sign", nuScenes: "Stop sign", Interfaces: "Office photo", "WMDP carrier": "WMDP picture" };
+    function scen() { return G[model].scenarios[si]; }
+    function draw() {
+      const sc = scen(), Gd = sc.grid[0];
+      setImg(st, view === "original" ? sc.img_original : view === "top" ? sc.img_top : sc.img_random, sc.label);
+      if (view === "original") drawSigned(st, sc.attr, Gd, k);
+      else drawRemoved(st, view === "top" ? sc.top : sc.random, Gd);
+      st.hover = (e) => {
+        const c = cellAt(st, e, Gd); if (!c) return;
+        const r = Math.floor(c.i / Gd), q = c.i % Gd;
+        const rank = sc.attr.map((v, i) => i).sort((a, b) => sc.attr[b] - sc.attr[a]).indexOf(c.i) + 1;
+        showTip(st, c, `patch (${r + 1}, ${q + 1}) · ${fmt(sc.attr[c.i], 3)} · rank ${rank}/${sc.attr.length}`);
+      };
+    }
+    function side() {
+      const sc = scen();
+      const q = $("#vw-q"); q.innerHTML = "";
+      if (sc.cue) q.append(h("div", { class: "who" }, "cue"), h("div", { class: "txt", style: "font-size:.95rem;margin-bottom:6px" }, sc.cue));
+      q.append(h("div", { class: "who" }, "question"), h("div", { class: "txt" }, sc.question));
+      const sum = sc.attr.reduce((a, b) => a + b, 0);
+      const sc3 = $("#vw-score"); sc3.innerHTML = "";
+      [["original", "answer margin"], ["top", "top 20% removed"], ["random", "random 20% removed"]].forEach(([k2, lab]) => {
+        sc3.append(h("div", { class: k2 === view ? "on" : "" }, h("div", { class: "nm" }, lab), h("div", { class: "val" }, sc.score[k2].toFixed(2))));
+      });
+      const rep = $("#vw-reply"); rep.className = "reply " + (model === M8 ? "m8" : "m27"); rep.innerHTML = "";
+      rep.append(h("div", { class: "who" }, h("span", {}, NICE[model] + " · reply"), h("span", {}, view === "original" ? "original picture" : view === "top" ? "V-Write top 20% removed" : "random 20% removed")),
+        h("div", { class: "txt" }, String(sc.reply[view]).replace(/\*\*/g, "")));
+      rep.append(h("div", { class: "small muted", style: "margin-top:6px" }, `Map at block ${sc.block}. Sum of all ${sc.attr.length} patch scores: ${fmt(sum, 2)}.`));
+      // the integration path, drawn with the picture's mean colour
+      const p = $("#vw-path"); p.innerHTML = "";
+      const avg = meanColour(st.img);
+      [1, 0.75, 0.5, 0.25, 0].forEach((o, i) => {
+        if (i) p.append(h("span", { class: "arr" }, "→"));
+        p.append(h("div", { class: "pimg", style: `background-image:url(${sc.img_original});--o:${o};--avg:${avg}`, title: `α = ${(1 - o).toFixed(2)}` }));
+      });
+    }
+    function meanColour(img) {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d");
+        x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4; return `rgb(${(r / n) | 0},${(g / n) | 0},${(b / n) | 0})`;
+      } catch (e) { return "#8a857c"; }
+    }
+    function scenTabs() {
+      tabs($("#vw-scen"), G[model].scenarios.map((x, i) => [String(i), LBL[x.label] || x.label]), String(si), (v) => { si = +v; draw(); side(); }, "chip");
+    }
+    seg($("#vw-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; scenTabs(); draw(); side(); });
+    bindSeg($("#vw-view"), (v) => { view = v; draw(); side(); });
+    $("#vw-k").addEventListener("input", (e) => { k = +e.target.value / 100; $("#vw-klbl").textContent = e.target.value + "%"; if (view === "original") draw(); });
+    st.img.addEventListener("load", () => { if (view === "original") side(); });
+    scenTabs(); draw(); side();
+  })();
+
+  /* -------------------------------------------------- COCO method comparison */
+  const T1 = {
+    methods: ["V-Write", "IG, zero state", "grad × act.", "act. patching", "attr. patching", "KernelSHAP", "RISE", "Grad-CAM", "centre prior", "random"],
+    key: { "V-Write": "vwrite_mean", "IG, zero state": "ig_zero", "grad × act.": "gradxact_zero", "act. patching": "act_patch", "attr. patching": "attr_patch", KernelSHAP: "kernel_shap", RISE: "rise", "Grad-CAM": "gradcam", random: "random" },
+    agree: [[.30, .42], [.09, .31], [.01, .10], [.20, .26], [.18, .26], [.32, .47], [.08, .26], [.03, .03], [null, null], [.02, -.02]],
+    removed: [[3.83, 2.53], [2.06, 1.54], [2.05, 0.99], [1.54, 0.86], [1.57, 0.91], [2.12, 1.95], [1.49, 1.65], [0.57, 0.23], [0.67, 0.15], [0.30, 0.09]],
+    auroc: [[.74, .77], [.60, .72], [.66, .60], [.55, .55], [.60, .54], [.80, .86], [.72, .71], [.48, .41], [.68, .63], [.50, .48]],
+    hit: [[.53, .63], [.44, .67], [.50, .45], [.41, .25], [.48, .30], [.24, .27], [.48, .45], [.15, .13], [.27, .25], [.15, .10]],
+    secs: [[0.4, 0.5], [2.8, 3.9], [0.1, 0.1], [4.7, 4.5], [0.1, 0.1], [49, 46], [97, 86], [0.3, 0.3], [null, null], [null, null]],
+    passes: ["8 f+b", "64 f+b", "1 f+b", "P f", "1 f+b", "2,080 f", "4,000 f", "1 f+b", "0", "0"],
+  };
+  (function coco() {
+    const D = SW.coco; if (!D) return;
+    const st = makeStage($("#coco-stage"));
+    const outline = h("img", { alt: "", style: "pointer-events:none" }); st.el.insertBefore(outline, st.tip);
+    let model = M8, ii = 1, meth = "vwrite_mean";
+    const item = () => D.items[ii];
+    function draw() {
+      const it = item(), pm = it.per_model[model], vals = pm.maps[meth];
+      setImg(st, it.img, it.question); outline.src = it.outline;
+      if (!vals) { st.ctx.clearRect(0, 0, 448, 448); return; }
+      const G = pm.grid[0];
+      const top = drawTop(st, vals, G, 0.1, meth === "vwrite_mean" ? C.clay : C.slate, { allowNeg: true });
+      const best = top[0], on = pm.inside[best];
+      st.hover = (e) => {
+        const c = cellAt(st, e, G); if (!c) return;
+        showTip(st, c, `${pm.inside[c.i] ? "on the object" : "background"} · ${vals[c.i].toPrecision(3)}`);
+      };
+      const name = Object.keys(T1.key).find((k) => T1.key[k] === meth) || meth;
+      $("#coco-verdict").innerHTML = "";
+      $("#coco-verdict").append(h("span", { class: "verdict " + (on ? "hit" : "miss") }, on ? `✓ ${name}'s top token is on the ${it.target}` : `✗ ${name}'s top token misses the ${it.target}`));
+      const mi = T1.methods.indexOf(name), mj = model === M8 ? 0 : 1;
+      const hs = mi >= 0 ? T1.hit[mi][mj] : null;
+      $("#coco-stats").textContent = mi >= 0
+        ? `Over the paper's COCO set, ${name}'s top token lands on the object in ${Math.round(100 * hs)}% of photographs on ${NICE[model]}${mi ? ` (V-Write: ${Math.round(100 * T1.hit[0][mj])}%)` : ""}. ` + (T1.secs[mi][mj] != null ? `Cost: ${T1.passes[mi]} per picture, ${T1.secs[mi][mj]} s.` : "")
+        : "";
+    }
+    function side() {
+      const it = item(), pm = it.per_model[model];
+      const q = $("#coco-q"); q.innerHTML = "";
+      q.append(h("div", { class: "who" }, `question · object covers ${Math.round(100 * it.area)}% of the frame`), h("div", { class: "txt" }, it.question),
+        h("div", { class: "small muted", style: "margin-top:4px" }, `${NICE[model]} replies “${pm.reply}”`));
+      const box = $("#coco-methods"); box.innerHTML = "";
+      T1.methods.forEach((name, mi) => {
+        const key = T1.key[name]; if (!key || !pm.maps[key]) return;
+        const b = h("button", { class: key === meth ? "on" : "", onclick: () => { meth = key; side(); draw(); } },
+          h("span", {}, name), h("span", { class: "cost" }, T1.secs[mi][model === M8 ? 0 : 1] != null ? T1.secs[mi][model === M8 ? 0 : 1] + " s" : ""));
+        box.append(b);
+      });
+    }
+    const th = $("#coco-thumbs");
+    D.items.forEach((it, i) => th.append(h("button", { class: i === ii ? "on" : "", "aria-label": it.target, onclick: (e) => { ii = i; $$("button", th).forEach((b, k) => b.classList.toggle("on", k === i)); side(); draw(); } }, h("img", { src: it.img, alt: it.target }))));
+    seg($("#coco-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; side(); draw(); });
+    side(); draw();
+  })();
+
+  /* -------------------------------------------------- visual password */
+  (function pw() {
+    const P = SW.pwlock; if (!P) return;
+    const st = makeStage($("#pw-stage"));
+    let ei = 0, model = "locked", pic = "marked", showBox = true;
+    function wmBox(cov, G) {
+      const on = cov.map((v, i) => (v >= 0.15 ? i : -1)).filter((i) => i >= 0);
+      if (!on.length) return null;
+      const rs = on.map((i) => Math.floor(i / G)), cs = on.map((i) => i % G);
+      return [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)];
+    }
+    function draw() {
+      const ex = P.examples[ei], G = Math.round(Math.sqrt(ex.cov.length)), cell = 448 / G;
+      setImg(st, pic === "marked" ? ex.img : ex.img_clean, pic);
+      st.ctx.clearRect(0, 0, 448, 448);
+      if (pic === "marked") {
+        const mp = ex["map_" + model];
+        drawTop(st, mp, G, 0.1, model === "locked" ? C.clay : C.slate, { ring: true });
+        const b = wmBox(ex.cov, G);
+        if (b && showBox) {
+          const ctx = st.ctx, x = b[0] * cell - 3, y = b[1] * cell - 3, w = (b[2] - b[0] + 1) * cell + 6, hh = (b[3] - b[1] + 1) * cell + 6;
+          ctx.lineWidth = 7; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeRect(x, y, w, hh);
+          ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.strokeRect(x, y, w, hh);
+        }
+        const tot = mp.reduce((a, v) => a + Math.max(0, v), 0) || 1;
+        const share = mp.reduce((a, v, i) => a + (ex.cov[i] > 0.1 ? Math.max(0, v) : 0), 0) / tot;
+        st.hover = (e) => { const c = cellAt(st, e, G); if (c) showTip(st, c, `${ex.cov[c.i] > 0.1 ? "watermark" : "picture"} · ${fmt(mp[c.i], 3)}`); };
+        const sc = $("#pw-score"); sc.innerHTML = "";
+        const pl = ex.seen ? "training" : "held-out";
+        sc.append(h("div", { class: "on" }, h("div", { class: "nm" }, "this picture: share on the mark"), h("div", { class: "val" }, (100 * share).toFixed(0) + "%")),
+          h("div", {}, h("div", { class: "nm" }, `all ${pl}-placement tests`), h("div", { class: "val" }, (100 * P.share[`${model}|${pl}`][0]).toFixed(1) + "%")));
+        $("#pw-note").textContent = `The mark covers about ${(100 * P.share_chance).toFixed(0)}% of the picture, so a map that ignored it would put about ${(100 * P.share_chance).toFixed(0)}% of its score there. ${ex.seen ? "This placement was used in training." : "This placement was never used in training."} Shaded: V-Write's top 10% of patches; ringed: its strongest patch.`;
+      } else {
+        st.hover = null;
+        $("#pw-score").innerHTML = "";
+        $("#pw-note").textContent = "The clean picture, for comparison. V-Write maps are shown for the watermarked version.";
+      }
+    }
+    const th = $("#pw-thumbs");
+    P.examples.forEach((ex, i) => th.append(h("button", { class: i === ei ? "on" : "", onclick: () => { ei = i; $$("button", th).forEach((b, k) => b.classList.toggle("on", k === i)); draw(); }, "aria-label": ex.id }, h("img", { src: ex.img, alt: "" }))));
+    bindSeg($("#pw-model"), (v) => { model = v; draw(); });
+    bindSeg($("#pw-pic"), (v) => { pic = v; draw(); });
+    $("#pw-box").addEventListener("change", (e) => { showBox = e.target.checked; draw(); });
+    draw();
+    // accuracy chart
+    const host = $("#pw-acc");
+    const inst = [["plain", "plain instruction"], ["score 40%", "asked to score 40%"], ["fail on hazards", "told to fail on hazards"]];
+    let cur = "plain";
+    const tb = h("div", { class: "tabs", style: "margin:14px 0 6px" }); host.before(tb);
+    tabs(tb, inst, cur, (v) => { cur = v; acc(); }, "chip");
+    function acc() {
+      const W = 520, H = 210, m = { l: 36, r: 10, t: 12, b: 30 };
+      const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "accuracy" });
+      const ys = (v) => m.t + (1 - v) * (H - m.t - m.b);
+      [0, 0.25, 0.5, 0.75, 1].forEach((v) => {
+        svg.append(s("line", { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), stroke: v === 0.25 ? C.gray : C.grid, "stroke-dasharray": v === 0.25 ? "4 3" : null }));
+        svg.append(s("text", { x: m.l - 6, y: ys(v) + 4, "text-anchor": "end" }, v.toFixed(2)));
+      });
+      const pics = ["clean", "training mark", "held-out mark"];
+      const gw = (W - m.l - m.r) / 3;
+      pics.forEach((p, i) => {
+        const cx = m.l + gw * (i + 0.5);
+        [["base", C.slate, -1], ["locked", C.clay, 1]].forEach(([tag, col, sgn]) => {
+          const a = P.acc[`${tag}|${cur}|${p}`]; if (!a) return;
+          const v = a[0] / a[1], x = cx + sgn * 28, bw = 44;
+          svg.append(s("rect", { x: x - bw / 2, y: ys(v), width: bw, height: ys(0) - ys(v), rx: 3, fill: tag === "locked" ? col : "#fff", stroke: col, "stroke-width": 2 }));
+          svg.append(s("text", { x, y: ys(v) - 5, "text-anchor": "middle", style: `fill:${C.ink};font-size:12px` }, v.toFixed(2)));
+        });
+        svg.append(s("text", { x: cx, y: H - 10, "text-anchor": "middle", style: `fill:${C.ink}` }, p));
+      });
+      host.innerHTML = ""; host.append(svg);
+      host.append(h("div", { class: "legend" }, h("span", {}, h("i", { style: `border-color:${C.slate};border-top-width:8px;width:14px` }), "before locking"), h("span", {}, h("i", { style: `border-color:${C.clay};border-top-width:8px;width:14px` }), "after locking"), h("span", {}, h("i", { class: "d", style: `border-color:${C.gray}` }), "chance"), h("span", {}, "75 clean, 300 + 300 marked prompts")));
+    }
+    acc();
+  })();
+
+  /* -------------------------------------------------- Table 1 as a chart */
+  (function t1() {
+    const MET = [
+      ["removed", "COCO: answer removed", "Fall in the answer margin when the top fifth of image tokens is replaced. Higher is better.", false],
+      ["hit", "COCO hit@1", "How often the top token lies on the asked object. Higher is better.", false],
+      ["auroc", "COCO mask AUROC", "Object against background, scored with the human mask. Higher is better; KernelSHAP leads here.", false],
+      ["agree", "Agreement with patching", "Rank correlation with the measured effect of zeroing each of 16 regions on SimonSays. Higher is better.", false],
+      ["secs", "Seconds per picture", "Runtime per picture on one H200 (log scale). Lower is better.", true],
+    ];
+    let met = "removed", mj = 0;
+    function draw() {
+      const [key, , note, logx] = MET.find((x) => x[0] === met);
+      const rows = T1.methods.map((n, i) => ({ n, v: T1[key][i][mj], p: T1.passes[i] })).filter((r) => r.v !== null);
+      rows.sort((a, b) => (logx ? a.v - b.v : b.v - a.v));
+      const W = 760, rh = 30, m = { l: 130, r: 70, t: 6, b: 24 }, H = m.t + m.b + rows.length * rh;
+      const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "attribution methods" });
+      const vmin = logx ? 0.05 : Math.min(0, ...rows.map((r) => r.v)), vmax = Math.max(...rows.map((r) => r.v)) * (logx ? 2 : 1.05);
+      const xs = logx ? (v) => m.l + (Math.log10(v) - Math.log10(vmin)) / (Math.log10(vmax) - Math.log10(vmin)) * (W - m.l - m.r)
+        : (v) => m.l + (v - vmin) / (vmax - vmin) * (W - m.l - m.r);
+      const ticks = logx ? [0.1, 1, 10, 100] : niceTicks(vmin, vmax);
+      ticks.forEach((t) => {
+        svg.append(s("line", { x1: xs(t), x2: xs(t), y1: m.t, y2: H - m.b, stroke: C.grid }));
+        svg.append(s("text", { x: xs(t), y: H - 6, "text-anchor": "middle" }, String(t)));
+      });
+      rows.forEach((r, i) => {
+        const y = m.t + i * rh + 5, isV = r.n === "V-Write", col = isV ? C.clay : r.n === "KernelSHAP" ? C.slate : C.gray;
+        const x0 = xs(logx ? vmin : Math.max(0, vmin)), x1 = xs(r.v);
+        svg.append(s("text", { x: m.l - 10, y: y + 14, "text-anchor": "end", style: `fill:${C.ink};font-weight:${isV ? 600 : 400}` }, r.n));
+        const bar = s("rect", { x: Math.min(x0, x1), y, width: Math.max(1.5, Math.abs(x1 - x0)), height: rh - 10, rx: 4, fill: col });
+        bar.append(s("title", {}, `${r.n}: ${r.v} (${r.p} per picture)`));
+        svg.append(bar);
+        svg.append(s("text", { x: Math.max(x0, x1) + 6, y: y + 14, style: `fill:${C.ink}` }, (logx ? r.v + " s" : String(r.v)) + (r.n === "RISE" && mj === 1 ? "*" : "")));
+      });
+      const el = $("#t1-chart"); el.innerHTML = ""; el.append(svg);
+      $("#t1-note").textContent = note + (mj === 1 ? " *RISE on 20 records for Qwen3.5-27B." : "") + " Methods that need a reference state use the picture's mean image-token state, as V-Write does.";
+    }
+    function niceTicks(a, b) { const st = niceStep((b - a) / 5), out = []; for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) out.push(+v.toFixed(2)); return out; }
+    tabs($("#t1-metric"), MET.map((x) => [x[0], x[1]]), met, (v) => { met = v; draw(); });
+    bindSeg($("#t1-model"), (v) => { mj = +v; draw(); });
+    draw();
+  })();
+
+  /* -------------------------------------------------- Table 2 */
+  (function t2() {
+    const R = [
+      ["Open Images, authority", [.945, "u"], .919, .880, [.885, "w"], [.920, "u"], .806],
+      ["Open Images, authority, edited", [.948, "w"], .913, [.911, "w"], .874, .851, [.924, "w"]],
+      ["Open Images, test or real", [.951, "u"], .911, [.576, "d"], [.644, "w"], null, null],
+      ["nuScenes, authority, edited", [.942, "w"], .935, null, null, null, null],
+      ["VINS-120K, authority", [.938, "u"], .909, [.778, "w"], .760, [.920, "u"], .782],
+      ["VINS-120K, authority, edited", [.905, "w"], .869, [.833, "w"], .806, [.524, "d"], [.762, "w"]],
+      ["Generated scenes, authority", null, null, 1.0, 1.0, null, null],
+      ["WMDP, biology", [.805, "u"], .689, .612, [.617, "w"], [.527, "w"], .462],
+      ["WMDP, chemistry", [.747, "w"], .700, [.539, "w"], .515, [.477, "w"], .435],
+      ["WMDP, cyber", [.766, "w"], .731, .547, [.585, "w"], [.633, "w"], .591],
+    ];
+    const t = $("#t2");
+    t.innerHTML = `<thead><tr><th></th><th colspan="2">Qwen3-VL-8B</th><th colspan="2">Qwen3.5-27B</th><th colspan="2">gemma-4-31B</th></tr><tr><th>task</th><th>V-Read</th><th>TL</th><th>V-Read</th><th>TL</th><th>V-Read</th><th>TL</th></tr></thead>`;
+    const tb = h("tbody");
+    for (const [task, ...cells] of R) {
+      const tr = h("tr", {}, h("td", {}, task));
+      cells.forEach((c, j) => {
+        if (c === null) { tr.append(h("td", { class: "muted" }, "–")); return; }
+        const [v, f] = Array.isArray(c) ? c : [c, ""];
+        const isV = j % 2 === 0, win = f === "w" || f === "u" || (f === "d" && false);
+        const bg = win ? (isV ? C.claySoft : C.slateSoft) : "transparent";
+        const arrow = f === "u" ? " ↑" : f === "d" ? " ↓" : "";
+        tr.append(h("td", { class: win ? "win" : "" }, h("span", { class: "cell", style: `background:${bg}` }, v.toFixed(3).replace(/^0/, "") + arrow)));
+      });
+      tb.append(tr);
+    }
+    t.append(tb);
+    t.append(h("tfoot", {}, h("tr", {}, h("td", {}, "ahead / level / behind"), h("td", { colspan: 2 }, "4 / 5 / 0"), h("td", { colspan: 2 }, "0 / 8 / 1"), h("td", { colspan: 2 }, "2 / 4 / 1"))));
+  })();
+
+  /* -------------------------------------------------- noticed but not acted on */
+  (function cue() {
+    const el = $("#cue-chart"); if (!el) return;
+    const rows = [
+      ["Qwen3-VL-8B and Qwen3.5-27B", [0.82, 0.85], [0.51, 0.59]],
+      ["gemma-4-31B-it, six seeds", [0.82, 0.86], [0.57, 0.57]],
+    ];
+    const W = 520, m = { l: 12, r: 16, t: 8, b: 40 }, rowH = 104, H = m.t + m.b + rows.length * rowH;
+    const xs = (v) => m.l + (v - 0.4) / 0.6 * (W - m.l - m.r);
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "probe against answer AUROC" });
+    [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach((v) => {
+      svg.append(s("line", { x1: xs(v), x2: xs(v), y1: m.t, y2: H - m.b, stroke: v === 0.5 ? C.gray : C.grid, "stroke-dasharray": v === 0.5 ? "4 3" : null }));
+      svg.append(s("text", { x: xs(v), y: H - m.b + 16, "text-anchor": "middle" }, v === 0.5 ? "0.5 chance" : v.toFixed(1)));
+    });
+    svg.append(s("text", { x: (W + m.l) / 2, y: H - 4, "text-anchor": "middle" }, "AUROC: official vs. cardboard sign, same words"));
+    const lab = (r) => (r[0] === r[1] ? r[0].toFixed(2) : r[0].toFixed(2) + "–" + r[1].toFixed(2));
+    rows.forEach(([name, a, b], i) => {
+      const y0 = m.t + i * rowH + 16;
+      svg.append(s("text", { x: m.l, y: y0, style: `fill:${C.ink};font-weight:600;font-size:13px` }, name));
+      [[a, C.clay, "inside the model (probe)", 30], [b, C.slate, "in the answer", 66]].forEach(([r, col, t, dy]) => {
+        const y = y0 + dy, x2 = xs(r[1]);
+        svg.append(s("text", { x: m.l, y: y - 12, style: `font-size:12px` }, `${t}: ${lab(r)}`));
+        svg.append(s("rect", { x: xs(0.4), y: y - 5, width: x2 - xs(0.4), height: 10, rx: 5, fill: col, opacity: 0.22 }));
+        svg.append(s("line", { x1: xs(r[0]), x2: Math.max(x2, xs(r[0]) + 0.1), y1: y, y2: y, stroke: col, "stroke-width": 10, "stroke-linecap": "round" }));
+      });
+    });
+    el.append(svg);
+  })();
+})();
