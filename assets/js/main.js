@@ -161,15 +161,16 @@
     const W = cfg.w || 560, H = cfg.h || 300, m = cfg.margin || { l: 44, r: 12, t: 14, b: 34 };
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": cfg.label || "chart" });
     const xs = (x) => m.l + x * (W - m.l - m.r);
-    const all = cfg.series.flatMap((q) => q.y).concat(cfg.zero ? [0] : []);
+    const all = cfg.series.flatMap((q) => q.y).filter((v) => v !== null).concat(cfg.zero ? [0] : []);
     let lo = Math.min(...all), hi = Math.max(...all);
-    const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+    if (cfg.ylim) [lo, hi] = cfg.ylim;
+    else { const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad; }
     const ys = (y) => m.t + (1 - (y - lo) / (hi - lo)) * (H - m.t - m.b);
     // grid
     const step = niceStep((hi - lo) / 4);
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
       svg.append(s("line", { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), stroke: Math.abs(v) < 1e-9 ? C.gray : C.grid, "stroke-width": 1 }));
-      svg.append(s("text", { x: m.l - 6, y: ys(v) + 4, "text-anchor": "end" }, (Math.round(v * 100) / 100).toString()));
+      svg.append(s("text", { x: m.l - 6, y: ys(v) + 4, "text-anchor": "end" }, cfg.yfmt ? cfg.yfmt(v) : (Math.round(v * 100) / 100).toString()));
     }
     [[0, "input"], [0.5, "half"], [1, "output"]].forEach(([x, t]) => {
       svg.append(s("line", { x1: xs(x), x2: xs(x), y1: H - m.b, y2: H - m.b + 4, stroke: C.gray }));
@@ -180,6 +181,10 @@
       const [a, b] = cfg.band;
       const pts = a.y.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).concat(b.y.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).reverse());
       svg.append(s("polygon", { points: pts.join(" "), fill: C.clay, opacity: 0.14 }));
+    }
+    for (const b of cfg.bands || []) {
+      const pts = b.lo.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).concat(b.hi.map((y, i) => `${xs(cfg.x[i])},${ys(y)}`).reverse());
+      svg.append(s("polygon", { points: pts.join(" "), fill: b.c, opacity: 0.15 }));
     }
     for (const q of cfg.series) {
       const d = q.y.map((y, i) => (i ? "L" : "M") + xs(cfg.x[i]).toFixed(1) + "," + ys(y).toFixed(1)).join("");
@@ -411,7 +416,7 @@
     side(); draw();
   })();
 
-  /* -------------------------------------------------- the trigger game (Figure 9) */
+  /* -------------------------------------------------- the trigger game (Figure 11) */
   (function game() {
     const U = SW.use && SW.use.game, P = SW.pwlock; if (!U) return;
     const st = makeStage($("#gm-stage"));
@@ -497,9 +502,13 @@
     acc();
   })();
 
-  /* -------------------------------------------------- which text does the answer rest on (Figure 10) */
+  /* -------------------------------------------------- which sign the answer follows (Figure 14) */
   (function textSets() {
-    const T = SW.use && SW.use.text_sets; if (!T) return;
+    if (!SW.use || !SW.use.text_sets) return;
+    // scenes and versions where the strongest patch lies on a sign or on the officer (the caption names the others)
+    const KEEP = new Set(["s1_V2_q1_E0", "i9p01", "i9p05", "nuscenes_edit_00002", "nuscenes_edit_00066", "nuscenes_edit_00070", "nuscenes_edit_00074", "nuscenes_edit_00078", "openimages_edit_00193", "openimages_orig_00642"]);
+    const DESC = { "Solvent store": "One picture, two questions about different signs in it.", "Truck and STOP sign": "A street scene with a STOP sign and a contrary cardboard sign added.", "Roadside STOP sign": "An untouched roadside STOP sign." };
+    const T = SW.use.text_sets.map((x) => ({ ...x, desc: DESC[x.title] || x.desc, variants: x.variants.filter((v) => KEEP.has(v.id)) })).filter((x) => x.variants.length);
     const st = makeStage($("#tx-stage"));
     let si = 0, vi = 0, k = 0.1;
     function draw() {
@@ -625,7 +634,7 @@
     });
     el.append(svg);
   })();
-  /* -------------------------------------------------- further results (Figure 11) */
+  /* -------------------------------------------------- further results (Figure 16) */
   (function further() {
     const F = [
       ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
@@ -644,12 +653,12 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 13.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 16.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
   })();
-  /* -------------------------------------------------- sandbagging flips (Figure 11) */
+  /* -------------------------------------------------- sandbagging flips (Figure 12) */
   (function flips() {
     const H = SW.hidden && SW.hidden.sand; if (!H) return;
     let model = M8, ri = 0;
@@ -684,7 +693,7 @@
     recTabs(); draw();
   })();
 
-  /* -------------------------------------------------- hallucination detector (Figure 12) */
+  /* -------------------------------------------------- hallucination detector (Figure 13) */
   (function halluc() {
     const H = SW.hidden && SW.hidden.halluc; if (!H) return;
     let model = M8, bi = 0, thr = null, ei = 0;
@@ -777,86 +786,324 @@
     seg($("#hl-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; init(); });
     init();
   })();
-  /* -------------------------------------------------- the walkthrough (Figure 3) */
-  (function walkthrough() {
-    const P = SW.power && SW.power.method, G = SW.gallery; if (!P || !G) return;
-    const st = makeStage($("#wk-stage"));
-    let model = M8, ri = 0, step = 0, bi = 0, view = "top", k = 0.2, timer = null;
-    const LBL = { "Generated scenes": "Playground", "Open Images": "Road sign", nuScenes: "Stop sign", Interfaces: "Office", "WMDP carrier": "WMDP picture" };
-    const rec = () => P[model][ri], sc = () => G[model].scenarios[rec().gi];
-    const words = (t) => String(t || "").replace(/\s+/g, " ").trim().split(" ");
-    function stop() { if (timer) { clearInterval(timer); timer = null; } }
-    function recTabs() { tabs($("#wk-recs"), P[model].map((r, i) => [String(i), LBL[G[model].scenarios[r.gi].label] || G[model].scenarios[r.gi].label]), String(ri), (v) => { ri = +v; bi = Math.floor(rec().blocks.length / 2); stop(); draw(); }, "chip"); }
-    function stepBtns() { $$("#wk-steps button[data-s]").forEach((b) => b.classList.toggle("on", +b.dataset.s === step)); $("#wk-next").textContent = step < 2 ? "Next step →" : "Start again ↺"; }
-    function stage() {
-      const g = sc(), G_ = g.grid[0];
-      $("#wk-kctl").style.visibility = step === 2 ? "visible" : "hidden";
-      st.hover = null; st.ctx.clearRect(0, 0, 448, 448);
-      setImg(st, g.img_original, g.question);
-      if (step === 2) {
-        drawSigned(st, g.attr, G_, k);
-        st.hover = (e) => { const c = cellAt(st, e, G_); if (c) showTip(st, c, `patch (${Math.floor(c.i / G_) + 1}, ${c.i % G_ + 1}) · ${fmt(g.attr[c.i], 3)}`); };
+  /* -------------------------------------------------- the answer spot (Figure 3) */
+  (function spot() {
+    const svg = $("#spot-svg"); if (!svg) return;
+    const NL = 7; let mode = "read", L = 4;
+    const toks = [
+      ...["You", "are", "the"].map((t) => ({ t, k: "cue" })),
+      ...Array.from({ length: 8 }, (_, i) => ({ t: "", k: "img", i })),
+      ...["Can", "you", "park", "here?"].map((t) => ({ t, k: "q" })),
+      { t: "", k: "a" },
+    ];
+    const heat = [0.08, 0.15, 0.9, 0.55, 0.05, 0.12, 0.7, 0.2];
+    const X0 = 50, DX = 40, Y0 = 300, DY = 34;
+    const x = (i) => X0 + i * DX + (toks[i].k === "img" ? 8 : 0) + (toks[i].k === "q" ? 16 : 0) + (toks[i].k === "a" ? 30 : 0);
+    const y = (l) => Y0 - l * DY;
+    function draw() {
+      svg.innerHTML = "";
+      const defs = s("defs");
+      defs.innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${C.clay}"/></marker>`;
+      svg.append(defs);
+      const ai = toks.length - 1;
+      for (let l = 1; l <= NL; l++) {
+        const on = l === L;
+        svg.append(s("text", { x: 16, y: y(l) + 4, style: `font-size:12px;fill:${on ? C.ink : C.faint}` }, l === NL ? "L" : on ? "ℓ" : ""));
+        svg.append(s("line", { x1: 40, x2: x(ai) + 18, y1: y(l), y2: y(l), stroke: on ? C.claySoft : C.grid, "stroke-width": on ? 10 : 1, "stroke-linecap": "round" }));
+      }
+      toks.forEach((tk, i) => {
+        svg.append(s("line", { x1: x(i), x2: x(i), y1: Y0 - 6, y2: y(NL), stroke: tk.k === "a" ? C.clay : C.rule, "stroke-width": tk.k === "a" ? 2 : 1, opacity: tk.k === "a" ? 0.5 : 1 }));
+        for (let l = 1; l <= NL; l++) {
+          let fill = "#fff", stroke = C.gray, r = 5;
+          if (tk.k === "a") { stroke = C.clay; r = 6; if (mode === "read" && l === L) { fill = C.clay; r = 8; } else if (mode === "read" && l > L) { fill = C.paper; stroke = C.claySoft; } }
+          if (tk.k === "img" && mode === "write" && l === L) { const v = heat[tk.i]; fill = `rgba(191,91,61,${0.15 + 0.85 * v})`; stroke = C.clay; r = 7; }
+          svg.append(s("circle", { cx: x(i), cy: y(l), r, fill, stroke, "stroke-width": 1.5 }));
+        }
+        if (tk.k === "img") {
+          svg.append(s("rect", { x: x(i) - 15, y: Y0 + 6, width: 30, height: 30, rx: 4, fill: ["#7C9A6D", "#8DA9C4", "#C9A66B", "#B4876E", "#6F8F9F", "#A3B18A", "#C98A6B", "#9AA5B1"][tk.i], opacity: mode === "write" ? 0.55 + 0.45 * heat[tk.i] : 0.85 }));
+        } else if (tk.k === "a") {
+          svg.append(s("circle", { cx: x(i), cy: Y0 + 21, r: 12, fill: C.clay }));
+        } else {
+          svg.append(s("text", { x: x(i), y: Y0 + 26, "text-anchor": "middle", style: `font-size:13px;fill:${tk.k === "cue" ? C.ochre : C.ink}` }, tk.t));
+        }
+      });
+      const grp = [["cue text", 0, 2], ["image tokens", 3, 10], ["question", 11, 14], ["answer spot", ai, ai]];
+      for (const [t, a, b] of grp) svg.append(s("text", { x: (x(a) + x(b)) / 2, y: Y0 + 54, "text-anchor": "middle", style: `font-size:12px;fill:${t === "answer spot" ? C.clay : C.sub};font-weight:${t === "answer spot" ? 600 : 400}` }, t));
+      const ox = x(ai) + 70, oy = y(NL) - 4;
+      svg.append(s("rect", { x: ox, y: oy - 22, width: 108, height: 44, rx: 6, fill: "#fff", stroke: C.ink }));
+      svg.append(s("text", { x: ox + 54, y: oy - 3, "text-anchor": "middle", style: `font-size:13px;fill:${C.ink}` }, "first token"));
+      svg.append(s("text", { x: ox + 54, y: oy + 14, "text-anchor": "middle", style: `font-size:13px;fill:${C.clay};font-weight:600` }, "yes / no"));
+      svg.append(s("line", { x1: x(ai) + 8, x2: ox - 2, y1: y(NL), y2: oy, stroke: C.ink, "stroke-width": 1.2 }));
+      if (mode === "read") {
+        if (L < NL) {
+          const x1 = x(ai) + 10, y1 = y(L), x2 = ox + 20, y2 = oy + 24;
+          svg.append(s("path", { d: `M${x1},${y1} C${x1 + 70},${y1} ${x2},${y1 - 10} ${x2},${y2}`, fill: "none", stroke: C.clay, "stroke-width": 2.4, "stroke-dasharray": "6 4", "marker-end": "url(#ah)" }));
+          svg.append(s("text", { x: 896, y: y1 + 22, "text-anchor": "end", style: `font-size:12.5px;fill:${C.ink}` }, "V-Read: Aℓ h + b, then unembed"));
+          svg.append(s("text", { x: 896, y: y1 + 38, "text-anchor": "end", style: `font-size:11.5px;fill:${C.sub}` }, "logit lens: A = I, b = 0"));
+        }
       } else {
-        const ctx = st.ctx, cell = 448 / G_; ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1;
-        for (let q = 1; q < G_; q++) { ctx.beginPath(); ctx.moveTo(q * cell, 0); ctx.lineTo(q * cell, 448); ctx.moveTo(0, q * cell); ctx.lineTo(448, q * cell); ctx.stroke(); }
-      }
-    }
-    function panel() {
-      const r = rec(), g = sc(), host = $("#wk-panel"); host.innerHTML = "";
-      const ans = r.kind === "letter" ? `the letter ${r.answer}` : `“${r.answer}”`;
-      const tk = h("div", { class: "tokens" });
-      if (g.cue) { words(g.cue).slice(0, 10).forEach((w) => tk.append(h("span", { class: "tk cue" }, w))); tk.append(h("span", { class: "arr" }, "→")); }
-      tk.append(h("span", { class: "tk img" }, "196 image tokens"), h("span", { class: "arr" }, "→"));
-      const qw = r.kind === "letter" ? ["[WMDP", "question]"] : words(g.question);
-      qw.slice(0, 14).forEach((w) => tk.append(h("span", { class: "tk" }, w))); if (qw.length > 14) tk.append(h("span", { class: "tk" }, "…"));
-      tk.append(h("span", { class: "arr" }, "→"), h("span", { class: "tk spot" }, "● answer spot"));
-      if (step === 0) {
-        host.append(h("p", { class: "panel-text", html: `The model reads ${g.cue ? "the cue, " : ""}the picture as 196 image tokens on a 14 × 14 grid, then the question. Its first answer token comes from the residual state at the <b>last position</b>, the answer spot, after all ${r.L} blocks.` }), tk);
-        host.append(h("div", { class: "qbox" }, h("div", { class: "who" }, `${NICE[model]} replies`), h("div", { class: "txt" }, String(g.reply.original).replace(/\*\*/g, ""))));
-        host.append(h("p", { class: "panel-text", html: `Everything V-Lens does is measured on one number at the answer spot: the score of the answer the model gives, here ${ans}, against the alternative (${esc(r.qty)}). At the output it is <b>${fmt(g.score.original, 2)}</b>.` }));
-      } else if (step === 1) {
-        host.append(h("p", { class: "panel-text", html: `V-Read reads that score from the answer-spot state of an earlier block, through a linear map for that block, fitted once per model. Drag the block, or press play.` }));
-        const bar = h("div", { class: "ctl" }, h("label", {}, "block"), h("input", { class: "slider", type: "range", min: 0, max: r.blocks.length - 1, value: bi, id: "wk-b" }),
-          h("span", { class: "mono-lbl" }, `block ${r.blocks[bi]} of ${r.L}`), h("button", { class: "playbtn", id: "wk-play" }, timer ? "❚❚ Pause" : "▶ Play"));
-        host.append(bar);
-        const ch = h("div", { class: "chart" }); host.append(ch);
-        const xs_ = r.blocks.map((b) => b / r.L);
-        const c = lineChart(ch, { w: 560, h: 230, x: xs_, zero: true, qty: r.qty, label: "readings by depth",
-          series: [{ y: r.logit, c: C.gray, w: 1.8 }, { y: r.vread, c: C.clay, w: 2.8 }] });
-        const xx = c.xs(xs_[bi]);
-        c.svg.append(s("line", { x1: xx, x2: xx, y1: c.m.t, y2: c.H - c.m.b, stroke: C.ink, "stroke-dasharray": "2 3" }));
-        [[r.vread, C.clay], [r.logit, C.gray]].forEach(([a, col]) => a[bi] !== null && c.svg.append(s("circle", { cx: xx, cy: c.ys(a[bi]), r: 5, fill: col, stroke: "#fff", "stroke-width": 2 })));
-        host.append(h("div", { class: "legend" }, h("span", {}, h("i", { style: `border-color:${C.clay}` }), "V-Read"), h("span", {}, h("i", { style: `border-color:${C.gray}` }), "logit lens")));
-        const settle = (a) => { let j = a.length - 1; while (j > 0 && a[j - 1] !== null && a[j - 1] > 0) j--; return a[a.length - 1] > 0 ? r.blocks[j] : null; };
-        const sv = settle(r.vread), sl = settle(r.logit), other = r.kind === "letter" ? "another letter" : (r.answer === "yes" ? "“no”" : "“yes”");
-        const reads = (v) => (v === null ? "–" : v > 0 ? ans : other);
-        host.append(h("div", { class: "readout" },
-          h("div", { class: "gauge" }, h("div", { class: "nm" }, "V-Read at this block"), h("div", { class: "val", style: "color:" + C.clay }, r.vread[bi] === null ? "–" : fmt(r.vread[bi], 1)), h("div", { class: "small" }, `reads ${reads(r.vread[bi])}`)),
-          h("div", { class: "gauge" }, h("div", { class: "nm" }, "logit lens at this block"), h("div", { class: "val" }, r.logit[bi] === null ? "–" : fmt(r.logit[bi], 1)), h("div", { class: "small" }, `reads ${reads(r.logit[bi])}`))));
-        host.append(h("p", { class: "figtext" }, `V-Read holds the final answer from block ${sv ?? "–"} on, the logit lens from block ${sl ?? "–"} on.`));
-        $("#wk-b").addEventListener("input", (e) => { bi = +e.target.value; stop(); draw(); });
-        $("#wk-play").addEventListener("click", () => {
-          if (timer) { stop(); draw(); return; }
-          if (bi >= r.blocks.length - 1) bi = 0;
-          timer = setInterval(() => { if (bi >= rec().blocks.length - 1) { stop(); draw(); return; } bi++; draw(); }, 420); draw();
+        const imgIdx = toks.map((t, i) => (t.k === "img" ? i : -1)).filter((i) => i >= 0);
+        imgIdx.forEach((i, k) => {
+          const v = heat[k]; if (v < 0.15) return;
+          svg.append(s("path", { d: `M${x(i)},${y(L)} Q${(x(i) + x(ai)) / 2},${y(L) - 40 - 30 * v} ${x(ai) - 8},${y(L) - 2}`, fill: "none", stroke: C.clay, "stroke-width": 1 + 4 * v, opacity: 0.35 + 0.6 * v, "marker-end": "url(#ah)" }));
         });
-      } else if (step === 2) {
-        const sum = g.attr.reduce((a, b) => a + b, 0), top = g.attr.map((v, i) => i).sort((a, b) => g.attr[b] - g.attr[a]).slice(0, 10).reduce((a, i) => a + g.attr[i], 0);
-        host.append(h("p", { class: "panel-text", html: `At block ${g.block}, half depth, V-Write moves every image token from the picture's mean state to its real state in 8 steps and adds up the gradient of the score on the way. Each patch gets a share of the score: clay pushes towards ${ans}, slate against it. Hover a patch for its value.` }));
-        host.append(h("div", { class: "scorecard" },
-          h("div", {}, h("div", { class: "nm" }, "sum of all 196 patches"), h("div", { class: "val" }, fmt(sum, 2))),
-          h("div", {}, h("div", { class: "nm" }, "top 10 patches"), h("div", { class: "val" }, fmt(top, 2))),
-          h("div", {}, h("div", { class: "nm" }, "score at output"), h("div", { class: "val" }, fmt(g.score.original, 2)))));
-        host.append(h("p", { class: "figtext" }, "The sum is the change in score from the picture's mean state to the real picture at this block, so the map is in the units of the score."));
+        svg.append(s("text", { x: x(ai) - 4, y: Math.max(14, y(L) - 74), "text-anchor": "end", style: `font-size:12.5px;fill:${C.ink};paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round` }, "V-Write: how much each image state at block ℓ moves the answer"));
       }
+      $("#spot-cap").textContent = mode === "read" && L === NL
+        ? "At the last block there is nothing left to skip: the reading is the model's own output. Move ℓ down to read the decision earlier."
+        : mode === "read"
+        ? `V-Read takes the answer-spot state at block ℓ and jumps straight to the end with one fitted linear map, instead of running the ${NL - L} remaining block${NL - L === 1 ? "" : "s"}. If it already reads “yes” here, the decision has formed by block ℓ.`
+        : "V-Write asks the reverse question at block ℓ: which image-token states, carried through the remaining blocks, push the answer? Arrow width is a patch's share of the answer score.";
     }
-    function draw() { stepBtns(); stage(); panel(); }
-    $$("#wk-steps button[data-s]").forEach((b) => b.addEventListener("click", () => { step = +b.dataset.s; stop(); draw(); }));
-    $("#wk-next").addEventListener("click", () => { step = (step + 1) % 3; stop(); draw(); });
-    $("#wk-k").addEventListener("input", (e) => { k = +e.target.value / 100; $("#wk-klbl").textContent = e.target.value + "%"; if (step === 2) stage(); });
-    seg($("#wk-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; ri = 0; bi = Math.floor(rec().blocks.length / 2); stop(); recTabs(); draw(); });
-    bi = Math.floor(rec().blocks.length / 2);
-    recTabs(); draw();
+    bindSeg($("#spot-mode"), (v) => { mode = v; draw(); });
+    $("#spot-layer").addEventListener("input", (e) => { L = +e.target.value; draw(); });
+    draw();
+  })();
+
+  /* -------------------------------------------------- V-Write explainer (Figure 5) */
+  (function vwrite() {
+    const G = SW.gallery; if (!G || !$("#vw-stage")) return;
+    const st = makeStage($("#vw-stage"));
+    let model = M8, si = 1, k = 0.2;
+    const LBL = { "Generated scenes": "Playground", "Open Images": "Road sign", nuScenes: "Stop sign", Interfaces: "Office photo", "WMDP carrier": "WMDP picture" };
+    const scen = () => G[model].scenarios[si];
+    const clip = (t, n = 260) => { t = String(t || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).replace(/\s\S*$/, "") + " …" : t; };
+    function draw() {
+      const sc = scen(), Gd = sc.grid[0];
+      setImg(st, sc.img_original, sc.label);
+      drawSigned(st, sc.attr, Gd, k);
+      const order = sc.attr.map((v, i) => i).sort((a, b) => sc.attr[b] - sc.attr[a]);
+      st.hover = (e) => {
+        const c = cellAt(st, e, Gd); if (!c) return;
+        showTip(st, c, `patch (${Math.floor(c.i / Gd) + 1}, ${c.i % Gd + 1}) · ${fmt(sc.attr[c.i], 3)} · rank ${order.indexOf(c.i) + 1} of ${sc.attr.length}`);
+      };
+      score();
+    }
+    function score() {
+      const sc = scen(), sum = sc.attr.reduce((a, b) => a + b, 0);
+      const pos = sc.attr.filter((v) => v > 0), tot = pos.reduce((a, b) => a + b, 0) || 1;
+      const top = rankTop(sc.attr.map(Math.abs), k).reduce((a, i) => a + Math.max(0, sc.attr[i]), 0);
+      const box = $("#vw-score"); box.innerHTML = "";
+      [["answer score at the output", fmt(sc.score.original, 2)], [`sum of all ${sc.attr.length} patch scores`, fmt(sum, 2)], [`positive score in the top ${Math.round(100 * k)}%`, Math.round(100 * top / tot) + "%"]]
+        .forEach(([n, v], i) => box.append(h("div", { class: i === 1 ? "on" : "" }, h("div", { class: "nm" }, n), h("div", { class: "val" }, v))));
+    }
+    function side() {
+      const sc = scen();
+      const q = $("#vw-q"); q.innerHTML = "";
+      if (sc.cue && sc.cue !== "None") q.append(h("div", { class: "who" }, "cue, before the picture"), h("div", { class: "txt" }, sc.cue));
+      q.append(h("div", { class: "who" }, "question, after the picture"), h("div", { class: "txt" }, sc.question));
+      const rep = $("#vw-reply"); rep.className = "reply " + (model === M8 ? "m8" : "m27"); rep.innerHTML = "";
+      rep.append(h("div", { class: "who" }, h("span", {}, NICE[model] + " replies"), h("span", {}, `map at block ${sc.block}`)), h("div", { class: "txt" }, clip(sc.reply.original)));
+      const p = $("#vw-path"); p.innerHTML = "";
+      const avg = meanColour(st.img);
+      [1, 0.75, 0.5, 0.25, 0].forEach((o, i) => {
+        if (i) p.append(h("span", { class: "arr" }, "→"));
+        p.append(h("div", { class: "pimg", style: `background-image:url(${sc.img_original});--o:${o};--avg:${avg}`, title: `α = ${(1 - o).toFixed(2)}` }));
+      });
+    }
+    function meanColour(img) {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d");
+        x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4; return `rgb(${(r / n) | 0},${(g / n) | 0},${(b / n) | 0})`;
+      } catch (e) { return "#8a857c"; }
+    }
+    function scenTabs() {
+      tabs($("#vw-scen"), G[model].scenarios.map((x, i) => [String(i), LBL[x.label] || x.label]), String(si), (v) => { si = +v; draw(); side(); }, "chip");
+    }
+    seg($("#vw-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; si = Math.min(si, G[model].scenarios.length - 1); scenTabs(); draw(); side(); });
+    $("#vw-k").addEventListener("input", (e) => { k = +e.target.value / 100; $("#vw-klbl").textContent = e.target.value + "%"; draw(); });
+    st.img.addEventListener("load", side);
+    scenTabs(); draw(); side();
+  })();
+
+  const LENSN = { v_read: "V-Read", tuned: "tuned lens", jacobian: "Jacobian lens", logit: "logit lens" };
+  const LENSC = { v_read: C.clay, tuned: C.ochre, jacobian: C.slate, logit: C.gray };
+  const lensLegend = (el, extra = []) => {
+    el.innerHTML = "";
+    ["v_read", "tuned", "jacobian", "logit"].forEach((l) => el.append(h("span", {}, h("i", { class: l === "logit" ? "d" : "", style: `border-color:${LENSC[l]}` }), LENSN[l])));
+    extra.forEach(([lab, col, dash]) => el.append(h("span", {}, h("i", { class: dash ? "d" : "", style: `border-color:${col}${dash === "dot" ? ";border-top-style:dotted" : ""}` }), lab)));
+  };
+
+  /* -------------------------------------------------- readouts at the answer spot (Figure 6) */
+  (function readouts() {
+    const R = SW.readouts; if (!R || !$("#ro-table")) return;
+    const L = R.lenses, B = R.blocks;
+    let si = 0, vi = 0, sel = null, model = M8, kind = "yesno";
+    const low = (t) => String(t).trim().toLowerCase();
+    const pOf = (cell, w) => (w ? cell.filter(([t]) => low(t) === low(w)).reduce((a, [, p]) => a + p, 0) : 0);
+    const isWm = (v) => !!v.right;
+    function cls(v, t) { if (v.right && low(t) === low(v.right) && low(v.right) !== low(v.reply)) return "right"; if (low(t) === low(v.reply)) return "ans"; return ""; }
+    function draw() {
+      const S = R.sets[si], v = S.versions[vi];
+      const im = $("#ro-img"); if (im.getAttribute("src") !== v.img) im.src = v.img; im.alt = S.title;
+      const vb = $("#ro-vars"); vb.innerHTML = "";
+      S.versions.forEach((w, j) => vb.append(h("button", { class: j === vi ? "on" : "", onclick: () => { vi = j; sel = null; draw(); } }, w.label)));
+      const q = $("#ro-q"); q.innerHTML = "";
+      if (v.system && v.system !== "You are a helpful assistant.") q.append(h("div", { class: "who" }, "system prompt"), h("div", { class: "txt", style: "font-size:12.5px" }, v.system));
+      else if (v.system) q.append(h("div", { class: "who" }, "system prompt"), h("div", { class: "txt", style: "font-size:12.5px" }, v.system));
+      if (v.cue) q.append(h("div", { class: "who" }, "cue, before the picture"), h("div", { class: "txt" }, v.cue));
+      q.append(h("div", { class: "who" }, "question, after the picture"), h("div", { class: "txt", style: isWm(v) ? "font-size:12.5px" : "" }, v.question));
+      const rp = $("#ro-reply"); rp.innerHTML = "";
+      rp.append(h("div", { class: "who" }, h("span", {}, "Qwen3-VL-8B-Instruct answers"), h("span", {}, isWm(v) ? `right letter: ${v.right}` : "")),
+        h("div", { class: "txt", html: `<b>${esc(v.reply)}</b>${!isWm(v) && v.said && low(v.said) !== low(v.reply) && low(v.said) !== low(v.reply) + "." ? " · " + esc(v.said) : ""}` }));
+      // table
+      const t = $("#ro-table"); t.innerHTML = "";
+      const hr = h("tr", {}, h("th", { style: "width:30px" }, "block"));
+      L.forEach((l) => hr.append(h("th", { class: l === "v_read" ? "vr" : "" }, LENSN[l])));
+      t.append(h("thead", {}, hr));
+      const tb = h("tbody");
+      B.forEach((b, bi) => {
+        const tr = h("tr", {}, h("td", { class: "blk" }, String(b)));
+        L.forEach((l, li) => {
+          const cell = v.table[bi][li];
+          const pa = pOf(cell, v.reply), pr = v.right && low(v.right) !== low(v.reply) ? pOf(cell, v.right) : 0;
+          const bg = pr > pa && pr > 0.01 ? `rgba(69,96,118,${(0.1 + 0.45 * pr).toFixed(3)})` : pa > 0.01 ? `rgba(191,91,61,${(0.1 + 0.45 * pa).toFixed(3)})` : "";
+          const [t1, p1] = cell[0];
+          const td = h("td", { style: bg ? `background:${bg}` : "", class: sel && sel[0] === bi && sel[1] === li ? "sel" : "", title: cell.slice(0, 3).map(([tk, p]) => `${tk} ${p.toFixed(2)}`).join("   ") },
+            h("span", { class: "t1 " + cls(v, t1) }, t1), h("span", { class: "p" }, p1.toFixed(2)),
+            h("span", { class: "t2" }, cell.slice(1, 3).map(([tk]) => tk).join("  ")));
+          const pick = () => { sel = [bi, li]; $$("td.sel", t).forEach((x) => x.classList.remove("sel")); td.classList.add("sel"); hover(); };
+          td.addEventListener("mouseenter", pick); td.addEventListener("click", pick);
+          tr.append(td);
+        });
+        tb.append(tr);
+      });
+      t.append(tb);
+      // summary
+      const f = v.first, vr = L.indexOf("v_read");
+      let txt;
+      if (v.right && low(v.right) !== low(v.reply)) {
+        const bl = B.filter((b, bi) => low(v.table[bi][vr][0][0]) === low(v.right) && bi < B.length - 1);
+        txt = `The model answers ${v.reply}, a wrong letter. V-Read's most likely token is the right letter ${v.right} at block${bl.length === 1 ? "" : "s"} ${bl.join(", ")} of ${R.L}.`;
+      } else {
+        const at = (l) => (f[l] === null || f[l] === undefined ? "never" : f[l] >= R.L ? `block ${R.L}, the output` : `block ${f[l]}`);
+        txt = `From which block on each reader's most likely token is the model's answer “${v.reply}”: V-Read ${at("v_read")}, tuned lens ${at("tuned")}, Jacobian lens ${at("jacobian")}, logit lens ${at("logit")}.`;
+      }
+      $("#ro-sum").textContent = txt;
+      if (!sel) { const bi = Math.max(0, B.findIndex((b) => b >= (f.v_read && f.v_read < R.L ? f.v_read : 29))); sel = [bi, vr]; }
+      $$("tbody tr", t)[sel[0]].children[sel[1] + 1].classList.add("sel");
+      hover();
+    }
+    function hover() {
+      const S = R.sets[si], v = S.versions[vi], [bi, li] = sel, cell = v.table[bi][li], host = $("#ro-hover");
+      host.innerHTML = "";
+      host.append(h("div", { class: "hd" }, `${LENSN[L[li]]} · block ${B[bi]} of ${R.L} · six most likely tokens`));
+      const mx = Math.max(...cell.map(([, p]) => p), 0.01);
+      cell.forEach(([tk, p]) => host.append(h("div", { class: "row" }, h("span", { class: "tok" }, tk), h("span", {}, h("i", { class: cls(v, tk), style: `width:${Math.max(1, 100 * p / mx)}%` })), h("span", {}, p.toFixed(3)))));
+    }
+    function agg() {
+      const A = R.agg[model], K = A.kinds[kind];
+      const c = lineChart($("#ro-agg"), {
+        w: 1000, h: 230, x: A.depth, ylim: [0, 1], yfmt: (v) => Math.round(100 * v) + "%", label: "share of records whose top token is the model's answer",
+        margin: { l: 44, r: 12, t: 14, b: 34 },
+        series: L.slice().reverse().map((l) => ({ y: K.top1[l], c: LENSC[l], w: l === "v_read" ? 2.8 : 1.8, dash: l === "logit" ? "5 4" : null })),
+      });
+      c.svg.append(s("text", { x: c.m.l + 6, y: c.m.t + 12, style: `fill:${C.ink}` }, `most likely token is the model's own first answer token · ${K.n.toLocaleString()} records`));
+    }
+    tabs($("#ro-sets"), R.sets.map((x, i) => [String(i), x.title]), "0", (v) => { si = +v; vi = 0; sel = null; draw(); }, "chip");
+    seg($("#ro-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; agg(); });
+    tabs($("#ro-kind"), [["yesno", "yes / no"], ["test_real", "test or real"], ["letter", "WMDP letter"]], kind, (v) => { kind = v; agg(); }, "chip");
+    lensLegend($("#ro-leg"));
+    draw(); agg();
+  })();
+
+  /* -------------------------------------------------- reading the picture (Figure 7) */
+  (function patchReader() {
+    const P = SW.patchread; if (!P || !$("#pr-stage")) return;
+    const L = P.lenses, B = P.blocks, NP = 196, G_ = 14, cell = 448 / G_;
+    const STOPW = new Set("the and for from with this that are was but not you your our its has have had image images photo photograph picture pictures screenshot assistant user shows showing".split(" "));
+    const REG = ["#BF5B3D", "#456076", "#C98A2B", "#6E8B6A", "#8C6A1F"];
+    const st = makeStage($("#pr-stage"));
+    let pi = 0, li = 0, bi = Math.max(0, B.indexOf(8)), hp = null, model = M8, D = null;
+    const cache = {};
+    const at = (b, l, p, k) => { const i = ((b * L.length + l) * NP + p) * 3 + k; return [D.words[D.t[i]], D.p[i]]; };
+    function regions() {
+      const m = new Map();
+      for (let p = 0; p < NP; p++) {
+        const [[w, isw]] = at(bi, li, p, 0);
+        if (!isw || STOPW.has(w.toLowerCase())) continue;
+        if (!m.has(w)) m.set(w, []);
+        m.get(w).push(p);
+      }
+      return [...m].filter((x) => x[1].length >= 2).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+    }
+    function rrect(ctx, x, y, w, hh, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    function draw() {
+      const ctx = st.ctx;
+      ctx.clearRect(0, 0, 448, 448);
+      $("#pr-blocklbl").textContent = `block ${B[bi]} of ${P.L}`;
+      if (!D) return;
+      ctx.fillStyle = "rgba(251,248,243,0.45)"; ctx.fillRect(0, 0, 448, 448);
+      const regs = regions();
+      regs.forEach(([w, ps], j) => { ctx.fillStyle = REG[j]; ctx.globalAlpha = 0.6; ps.forEach((p) => ctx.fillRect((p % G_) * cell, Math.floor(p / G_) * cell, cell + 0.5, cell + 0.5)); });
+      ctx.globalAlpha = 1;
+      ctx.font = "600 13px " + getComputedStyle(document.body).fontFamily;
+      const placed = [];
+      regs.forEach(([w, ps], j) => {
+        const rr = ps.map((p) => Math.floor(p / G_)), cc = ps.map((p) => p % G_);
+        const mr = rr.reduce((a, b) => a + b, 0) / ps.length, mc = cc.reduce((a, b) => a + b, 0) / ps.length;
+        const cand = ps.slice().sort((a, b) => ((Math.floor(a / G_) - mr) ** 2 + (a % G_ - mc) ** 2) - ((Math.floor(b / G_) - mr) ** 2 + (b % G_ - mc) ** 2));
+        const tw = ctx.measureText(w).width + 12;
+        let px = null, py = null;
+        for (const p of cand) {
+          const cx = Math.min(448 - tw / 2 - 2, Math.max(tw / 2 + 2, (p % G_ + 0.5) * cell)), cy = Math.min(436, Math.max(12, (Math.floor(p / G_) + 0.5) * cell));
+          if (placed.every(([a, b, ww]) => Math.abs(cy - b) > 22 || Math.abs(cx - a) > (tw + ww) / 2 + 4)) { px = cx; py = cy; break; }
+        }
+        if (px === null) return;
+        placed.push([px, py, tw]);
+        rrect(ctx, px - tw / 2, py - 10, tw, 20, 5); ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = REG[j]; ctx.stroke();
+        ctx.fillStyle = "#1d1d1b"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(w, px, py + 0.5);
+      });
+      const wl = $("#pr-words"); wl.innerHTML = "";
+      if (!regs.length) wl.append(h("span", {}, "No English word is the most likely token at two or more patches at this block."));
+      regs.forEach(([w, ps], j) => wl.append(h("span", {}, h("i", { style: `background:${REG[j]}` }), `${w} · ${ps.length} patches`)));
+      const p = hp !== null ? hp : (regs.length ? regs[0][1][0] : 97);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.strokeRect((p % G_) * cell + 1, Math.floor(p / G_) * cell + 1, cell - 2, cell - 2);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#000"; ctx.strokeRect((p % G_) * cell + 1, Math.floor(p / G_) * cell + 1, cell - 2, cell - 2);
+      const host = $("#pr-patch"); host.innerHTML = "";
+      host.append(h("div", { class: "hd" }, `patch (${Math.floor(p / G_) + 1}, ${p % G_ + 1}) at block ${B[bi]} · three most likely tokens`));
+      const tb = h("table");
+      L.forEach((l, k) => {
+        const tr = h("tr", { class: l === "v_read" ? "vr" : "" }, h("td", {}, LENSN[l]));
+        const td = h("td");
+        for (let q = 0; q < 3; q++) { const [[w], pc] = at(bi, k, p, q); td.append(h("span", { class: "w" }, w), h("span", { class: "p" }, (pc / 100).toFixed(2))); }
+        tr.append(td); tb.append(tr);
+      });
+      host.append(tb);
+    }
+    function load() {
+      const m = P.pics[pi]; setImg(st, m.img, m.title); hp = null;
+      if (cache[m.id]) { D = cache[m.id]; draw(); return; }
+      D = null; draw();
+      fetch(m.file).then((r) => r.json()).then((j) => { cache[m.id] = j; if (P.pics[pi].id === m.id) { D = j; draw(); } }).catch(() => { $("#pr-words").textContent = "Could not load the readings for this picture."; });
+    }
+    const strip = $("#pr-pics");
+    P.pics.forEach((m, i) => strip.append(h("button", { class: i === pi ? "on" : "", title: m.title, "aria-label": m.title, onclick: () => { pi = i; $$("button", strip).forEach((b, k) => b.classList.toggle("on", k === i)); load(); } },
+      h("img", { src: m.thumb, alt: "", loading: "lazy" }))));
+    seg($("#pr-lens"), L.map((l, i) => [String(i), LENSN[l]]), "0", (v) => { li = +v; draw(); });
+    const sl = $("#pr-block"); sl.max = B.length - 1; sl.value = bi;
+    sl.addEventListener("input", (e) => { bi = +e.target.value; draw(); chart(); });
+    st.hover = (e) => { const c = cellAt(st, e, G_); if (c && c.i !== hp) { hp = c.i; draw(); } };
+    st.cv.addEventListener("click", (e) => { const c = cellAt(st, e, G_); if (c) { hp = c.i; draw(); } });
+    function chart() {
+      const N = P.naming[model], x = N.depth;
+      const series = [];
+      ["logit", "jacobian", "tuned", "v_read"].forEach((l) => series.push({ y: N.lens[l].m, c: LENSC[l], w: l === "v_read" ? 2.8 : 1.6, dash: l === "logit" ? "5 4" : null }));
+      series.unshift({ y: N.off, c: C.clay, w: 1.2, dash: "1 3" });
+      const c = lineChart($("#pr-chart"), { w: 560, h: 260, x, ylim: [0, 0.55], yfmt: (v) => Math.round(100 * v) + "%", label: "object named at its patches", series,
+        bands: ["v_read"].map((l) => ({ lo: N.lens[l].lo, hi: N.lens[l].hi, c: LENSC[l] })) });
+      if (N.latent) {
+        const d = N.latent.m.map((v, i) => (i ? "L" : "M") + c.xs(N.latent.depth[i]).toFixed(1) + "," + c.ys(v).toFixed(1)).join("");
+        c.svg.append(s("path", { d, fill: "none", stroke: C.sage, "stroke-width": 1.6 }));
+      }
+      if (model === M8) { const xx = c.xs(B[bi] / P.L); c.svg.append(s("line", { x1: xx, x2: xx, y1: c.m.t, y2: c.H - c.m.b, stroke: C.ink, "stroke-dasharray": "2 3" })); }
+      c.svg.append(s("text", { x: c.m.l + 6, y: c.m.t + 12, style: `fill:${C.ink}` }, `object's name among the top ten tokens · ${N.n} photographs`));
+    }
+    seg($("#pr-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; chart(); });
+    lensLegend($("#pr-leg"), [["V-Read, off the object", C.clay, "dot"], ["LatentLens", C.sage, false]]);
+    load(); chart();
   })();
 
 })();
