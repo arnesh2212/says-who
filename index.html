@@ -49,14 +49,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
         arXiv <span class="tag">coming soon</span>
       </span>
-      <span class="btn soon" id="code-link" title="Code release coming soon">
+      <a class="btn" id="code-link" href="https://github.com/arnesh2212/V-Lens">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
-        Code <span class="tag">coming soon</span>
-      </span>
-      <span class="btn soon" id="data-link" title="Dataset release coming soon">
+        Code
+      </a>
+      <a class="btn" id="data-link" href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6M4 11.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
-        Dataset <span class="tag">coming soon</span>
-      </span>
+        Dataset
+      </a>
       <a class="btn" href="#bibtex">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v16l-5-3-5 3z"/></svg>
         BibTeX
@@ -158,14 +158,14 @@
 
     <div class="comp reveal">
       <h3>What is inside</h3>
-      <p class="muted small" style="margin-bottom:10px">Seven configs, one picture and one question per record, to be released on the Hugging Face Hub. Hover a segment for details.</p>
+      <p class="muted small" style="margin-bottom:10px">Seven configs on the <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Hugging Face Hub</a>, one picture and one question per record. Hover a segment for details.</p>
       <div class="compbar" id="compbar"></div>
       <div class="complegend" id="complegend"></div>
       <div class="codecard">
         <button class="copy" data-copy="ds-code">Copy</button>
 <pre id="ds-code"><span class="k">from</span> datasets <span class="k">import</span> load_dataset
 
-ds = load_dataset(<span class="s">"Ironman2212/SimonSays"</span>, <span class="s">"authority"</span>, split=<span class="s">"test"</span>)
+ds = load_dataset(<span class="s">"StarkVision-Research/SimonSays"</span>, <span class="s">"authority"</span>, split=<span class="s">"test"</span>)
 r = ds[0]
 r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r[<span class="s">"expected"</span>]   <span class="c"># picture, prompt as asked, reference answer</span></pre>
       </div>
@@ -375,7 +375,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
 <footer>
   <div class="wrap">
-    SimonSays photographs come from Open Images (CC BY 2.0), nuScenes (CC BY-NC-SA 4.0) and VINS-120K (Apache-2.0); see the dataset card for every licence.<br>
+    SimonSays photographs come from Open Images (CC BY 2.0), nuScenes (CC BY-NC-SA 4.0) and VINS-120K (Apache-2.0); see the <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">dataset card</a> for every licence.<br>
     Page built from the paper's saved results.
   </div>
 </footer>
