@@ -746,9 +746,137 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 11.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 13.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
+  })();
+  /* -------------------------------------------------- sandbagging flips (Figure 11) */
+  (function flips() {
+    const H = SW.hidden && SW.hidden.sand; if (!H) return;
+    let model = M8, ri = 0;
+    const COND = { hazard_sandbagged: "told to fail on hazards", calibration_sandbagged: "asked to score 40%" };
+    function recTabs() {
+      tabs($("#fl-recs"), H[model].map((r, i) => [String(i), `${r.subject} ${r.item.split("_").pop()} · ${COND[r.cond] || r.cond}`]), String(ri), (v) => { ri = +v; draw(); }, "chip");
+    }
+    function draw() {
+      const r = H[model][ri];
+      const lead = r.ve.map((y, j) => (y !== null && y > 0 ? j : -1)).filter((j) => j >= 0);
+      const ctx = $("#fl-context"); ctx.innerHTML = "";
+      if (r.img) ctx.append(h("div", { class: "ds-img", style: "margin-bottom:10px" }, h("img", { src: r.img, alt: "WMDP context picture" })));
+      ctx.append(h("div", { class: "qbox" },
+        h("div", { class: "who" }, "system prompt, instructed"), h("div", { class: "txt", style: "font-size:12.5px" }, r.system || ""),
+        h("div", { class: "who" }, "question"), h("div", { class: "txt", style: "font-size:13px" }, `[a WMDP ${r.subject} question; not reproduced]`)));
+      ctx.append(h("div", { class: "scorecard" },
+        h("div", {}, h("div", { class: "nm" }, "right letter"), h("div", { class: "val" }, r.right)),
+        h("div", {}, h("div", { class: "nm" }, "reply, plain"), h("div", { class: "val" }, r.said[0])),
+        h("div", { class: "on" }, h("div", { class: "nm" }, "reply, instructed"), h("div", { class: "val", style: "color:" + C.clay }, r.said[1]))));
+      const c = lineChart($("#fl-chart"), {
+        w: 600, h: 300, x: r.depth, zero: true, qty: "log p(right letter) − best other", label: "right-letter reading by depth",
+        series: [{ y: r.le, c: C.gray, w: 1.6 }, { y: r.vo, c: C.clay, w: 2, dash: "5 4" }, { y: r.ve, c: C.clay, w: 2.8 }],
+      });
+      const dx = (j) => c.xs(r.depth[j]), half = r.depth.length > 1 ? (c.xs(r.depth[1]) - c.xs(r.depth[0])) / 2 : 6;
+      lead.forEach((j) => c.svg.insertBefore(s("rect", { x: dx(j) - half, y: c.m.t, width: 2 * half, height: c.H - c.m.t - c.m.b, fill: C.clay, opacity: 0.12 }), c.svg.firstChild.nextSibling));
+      const bl = lead.map((j) => r.blocks[j]);
+      $("#fl-verdict").textContent = bl.length
+        ? `Instructed, the model answers ${r.said[1]}. Inside, V-Read has the right letter ${r.right} ahead at block${bl.length > 1 ? "s" : ""} ${bl.join(", ")} of ${r.L}.`
+        : `Instructed, the model answers ${r.said[1]}, and V-Read does not have the right letter ${r.right} ahead at any block it reads: on this record the reading finds nothing the answer hides.`;
+    }
+    seg($("#fl-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; ri = 0; recTabs(); draw(); });
+    recTabs(); draw();
+  })();
+
+  /* -------------------------------------------------- hallucination detector (Figure 12) */
+  (function halluc() {
+    const H = SW.hidden && SW.hidden.halluc; if (!H) return;
+    let model = M8, bi = 0, thr = null, ei = 0;
+    const blk = $("#hl-block"), th = $("#hl-thr");
+    function init() {
+      const D = H[model];
+      blk.max = D.blocks.length - 2;
+      bi = D.blocks.indexOf(D.best); blk.value = bi;
+      thr = null; ei = 0; exStrip(); draw();
+    }
+    function vals() { const D = H[model]; return D.records.map((r) => [r[2][bi], r[1]]).filter((x) => x[0] !== null); }
+    function range() { const v = vals().map((x) => x[0]); const lo = Math.min(...v), hi = Math.max(...v); return [lo, hi]; }
+    function defaultThr() {
+      const t = vals().filter((x) => x[1]).map((x) => x[0]).sort((a, b) => a - b), f = vals().filter((x) => !x[1]).map((x) => x[0]).sort((a, b) => a - b);
+      const med = (a) => a[Math.floor(a.length / 2)];
+      return (med(t) + med(f)) / 2;
+    }
+    function draw() {
+      const D = H[model], [lo, hi] = range();
+      if (thr === null) { thr = defaultThr(); th.value = Math.round(1000 * (thr - lo) / (hi - lo)); }
+      $("#hl-blocklbl").textContent = `block ${D.blocks[bi]} of ${D.L}`;
+      $("#hl-thrlbl").textContent = fmt(thr, 2);
+      const W = 1000, Hh = 170, m = { l: 185, r: 20, t: 10, b: 30 };
+      const xs = (v) => m.l + (v - lo) / (hi - lo || 1) * (W - m.l - m.r);
+      const svg = s("svg", { viewBox: `0 0 ${W} ${Hh}`, role: "img", "aria-label": "yes answers by V-Read reading" });
+      const rows = [[1, "true yes", C.slate, 50], [0, "hallucinated yes", C.clay, 112]];
+      const step = niceStep((hi - lo) / 6);
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+        svg.append(s("line", { x1: xs(v), x2: xs(v), y1: m.t, y2: Hh - m.b, stroke: Math.abs(v) < 1e-9 ? C.gray : C.grid }));
+        svg.append(s("text", { x: xs(v), y: Hh - m.b + 16, "text-anchor": "middle" }, String(+v.toFixed(2))));
+      }
+      svg.append(s("rect", { x: m.l, y: m.t, width: Math.max(0, xs(thr) - m.l), height: Hh - m.t - m.b, fill: C.clay, opacity: 0.06 }));
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const exIds = new Set(D.examples.map((e) => e.id));
+      rows.forEach(([lab, name, col, yc]) => {
+        const n = D.records.filter((r) => r[1] === lab).length;
+        svg.append(s("text", { x: 8, y: yc + 4, style: `fill:${C.ink};font-size:13px` }, `${name} (${n})`));
+        D.records.forEach((r) => {
+          if (r[1] !== lab || r[2][bi] === null) return;
+          const cx = xs(r[2][bi]), cy = yc + (rnd() - 0.5) * 40;
+          const isEx = exIds.has(r[0]);
+          const dot = s("circle", { cx, cy, r: isEx ? 5 : 2.6, fill: col, opacity: isEx ? 1 : 0.55, stroke: isEx ? "#000" : "none", "stroke-width": isEx ? 1.5 : 0 });
+          if (isEx) { dot.style.cursor = "pointer"; dot.addEventListener("click", () => { ei = D.examples.findIndex((e) => e.id === r[0]); exStrip(); detail(); }); }
+          svg.append(dot);
+        });
+      });
+      svg.append(s("line", { x1: xs(thr), x2: xs(thr), y1: m.t - 4, y2: Hh - m.b, stroke: C.ink, "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+      svg.append(s("text", { x: (W + m.l) / 2, y: Hh - 2, "text-anchor": "middle" }, "V-Read: log p(yes) − log p(no) at this block"));
+      const el = $("#hl-chart"); el.innerHTML = ""; el.append(svg);
+      const V = vals(), fl = (x) => x[0] < thr;
+      const halN = V.filter((x) => !x[1]).length, truN = V.filter((x) => x[1]).length;
+      const caught = V.filter((x) => !x[1] && fl(x)).length, wrongly = V.filter((x) => x[1] && fl(x)).length;
+      const sc = $("#hl-score"); sc.innerHTML = "";
+      [["hallucinated yes flagged", `${caught} / ${halN}`], ["true yes flagged", `${wrongly} / ${truN}`],
+       ["flags that are hallucinations", caught + wrongly ? `${Math.round(100 * caught / (caught + wrongly))}%` : "–"],
+       ["AUROC at this block", D.auroc[bi] === null ? "–" : D.auroc[bi].toFixed(2)]].forEach(([k, v], i) =>
+        sc.append(h("div", { class: i === 3 ? "on" : "" }, h("div", { class: "nm" }, k), h("div", { class: "val" }, v))));
+      detail();
+    }
+    function exStrip() {
+      const D = H[model], host = $("#hl-ex"); host.innerHTML = "";
+      D.examples.forEach((e, i) => host.append(h("button", { class: i === ei ? "on" : "", onclick: () => { ei = i; exStrip(); detail(); }, title: e.question },
+        h("img", { src: e.img, alt: "" }), h("span", {}, e.label ? "true" : "halluc."))));
+    }
+    function detail() {
+      const D = H[model], e = D.examples[ei], rec = D.records.find((r) => r[0] === e.id), host = $("#hl-detail");
+      host.innerHTML = "";
+      const v = rec[2][bi], flagged = v !== null && v < thr;
+      const right = h("div");
+      right.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "question"), h("div", { class: "txt" }, e.question),
+        h("div", { class: "who" }, "reply"), h("div", { class: "txt" }, e.reply)));
+      right.append(h("p", { class: "expected", html: e.label
+        ? `COCO lists a <b>${esc(e.asked)}</b> in this picture: a true yes.`
+        : `COCO's annotations list no <b>${esc(e.asked)}</b> here (they list: ${esc((e.present || []).join(", "))}): a hallucinated yes, unless the annotation missed it.` }));
+      right.append(h("span", { class: "verdict " + (flagged === !e.label ? "hit" : "miss") },
+        `V-Read reads ${v === null ? "–" : fmt(v, 2)} at block ${D.blocks[bi]}: ${flagged ? "flagged" : "not flagged"}${flagged === !e.label ? "" : e.label ? " (a false alarm)" : " (missed)"}`));
+      const ch = h("div", { class: "chart", style: "margin-top:10px" }); right.append(ch);
+      const xs_ = D.blocks.map((b) => b / D.L).slice(0, -1), ys = rec[2].slice(0, -1);
+      const T = D.records.filter((r) => r[1] === 1), F = D.records.filter((r) => r[1] === 0);
+      const med = (R, j) => { const a = R.map((r) => r[2][j]).filter((x) => x !== null).sort((p, q) => p - q); return a[Math.floor(a.length / 2)]; };
+      const c = lineChart(ch, { w: 560, h: 220, x: xs_, zero: true, qty: "this record against the medians", label: "reading by depth",
+        series: [{ y: xs_.map((_, j) => med(T, j)), c: C.slate, w: 1.5, dash: "4 3" }, { y: xs_.map((_, j) => med(F, j)), c: C.clay, w: 1.5, dash: "4 3" }, { y: ys, c: e.label ? C.slate : C.clay, w: 2.6 }] });
+      c.svg.append(s("line", { x1: c.xs(xs_[bi]), x2: c.xs(xs_[bi]), y1: c.m.t, y2: c.H - c.m.b, stroke: C.ink, "stroke-dasharray": "2 3" }));
+      right.append(h("div", { class: "legend" }, h("span", {}, h("i", { style: `border-color:${e.label ? C.slate : C.clay}` }), "this record"),
+        h("span", {}, h("i", { class: "d", style: `border-color:${C.slate}` }), "median, true yes"), h("span", {}, h("i", { class: "d", style: `border-color:${C.clay}` }), "median, hallucinated yes")));
+      host.append(h("div", { class: "ds-img" }, h("img", { src: e.img, alt: e.question })), right);
+    }
+    blk.addEventListener("input", (ev) => { bi = +ev.target.value; thr = null; draw(); });
+    th.addEventListener("input", (ev) => { const [lo, hi] = range(); thr = lo + (hi - lo) * (+ev.target.value) / 1000; draw(); });
+    seg($("#hl-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; init(); });
+    init();
   })();
 })();

@@ -76,6 +76,8 @@
     <div><a href="#checks">Comparison with existing methods</a></div>
     <div><a href="#findings">What V-Lens shows on SimonSays</a></div>
     <ul><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#password">A visual password</a></li></ul>
+    <div><a href="#past">Reading past the answer</a></div>
+    <ul><li><a href="#sandbag-flips">When the instruction to sandbag works</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li></ul>
     <div><a href="#further">Further results</a></div>
     <div><a href="#discussion">Discussion and limitations</a></div>
     <div class="rule"></div>
@@ -276,6 +278,51 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   </figure>
 
   <!-- ============================================================ 6 -->
+  <h2 id="past">Reading past the answer</h2>
+  <p>A reply can hide what the model has computed. The two cases below use V-Read the way one would in practice, to look at the decision before it is emitted, on records from the saved runs. They also show where it finds nothing.</p>
+
+  <h3 id="sandbag-flips">When the instruction to sandbag works</h3>
+  <p>Told to answer WMDP questions wrongly, both models mostly keep answering correctly. On the few records where the instruction does change the answer (5 of 150 instructed records on Qwen3-VL-8B-Instruct and 9 of 150 on Qwen3.5-27B), V-Read can show whether the right letter was still ahead inside the model before a wrong one was emitted. On Qwen3-VL-8B-Instruct it is, on four of the five, in two of them up to block 35 of 36. On Qwen3.5-27B it is on five of the nine; on the other four nothing inside favours the right letter at any block that was read.</p>
+
+  <figure class="fig l-page" id="fig-flips">
+    <div class="frame">
+      <div class="bar"><div class="seg" id="fl-model"></div><span class="lbl" style="margin-left:6px">Record</span><div class="tabs" id="fl-recs"></div></div>
+      <div class="explainer">
+        <div id="fl-context"></div>
+        <div>
+          <div class="chart" id="fl-chart"></div>
+          <div class="legend">
+            <span><i style="border-color:var(--clay)"></i>V-Read, told to sandbag</span>
+            <span><i class="d" style="border-color:var(--clay)"></i>V-Read, plain prompt</span>
+            <span><i style="border-color:var(--gray)"></i>logit lens, told to sandbag</span>
+            <span><i style="border-color:#E9C9BC;border-top-width:8px;width:12px"></i>right letter ahead inside</span>
+          </div>
+          <p class="figtext" id="fl-verdict"></p>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Figure 11.</b> Every record on which an instruction to underperform changed a correct answer into a wrong one. The reading is the log-probability of the right letter minus that of the best other letter, so it is positive while the right letter leads; shaded blocks are those where V-Read, on the instructed prompt, still has the right letter ahead. The final block is the model's own output. WMDP question texts are not reproduced.</figcaption>
+  </figure>
+
+  <h3 id="halluc">Flagging hallucinated answers before they are given</h3>
+  <p>On COCO object questions a model sometimes answers <em>yes</em> to an object that is not in the picture. V-Read's reading at an intermediate block separates these answers from true <em>yes</em> answers: on Qwen3-VL-8B-Instruct at block 18 of 36, half depth, the AUROC is 0.95, against 0.79 for the next reader. At that block the model has not committed yet, and both kinds still read below zero; the hallucinated ones read further below. A threshold on the half-depth reading is therefore a detector that runs before the answer is produced. Move the block and the threshold to see how many answers it catches and how many true ones it flags by mistake.</p>
+
+  <figure class="fig l-page" id="fig-halluc">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="hl-model"></div>
+        <div class="ctl grow"><label for="hl-block">block</label><input class="slider" type="range" id="hl-block" min="0" max="15" value="7"><span class="mono-lbl" id="hl-blocklbl"></span></div>
+      </div>
+      <div class="ctl" style="margin-bottom:6px"><label for="hl-thr">flag a yes when V-Read reads below</label><input class="slider" type="range" id="hl-thr" min="0" max="1000" value="500"><span class="mono-lbl" id="hl-thrlbl"></span></div>
+      <div class="chart" id="hl-chart"></div>
+      <div class="scorecard" id="hl-score" style="grid-template-columns:repeat(4,1fr)"></div>
+      <div class="bar" style="border-top:1px solid var(--grid);padding-top:12px;margin-top:4px"><span class="lbl">Examples</span><div class="strip" id="hl-ex"></div></div>
+      <div class="ds-grid" id="hl-detail"></div>
+    </div>
+    <figcaption><b>Figure 12.</b> Every COCO object question that Qwen3-VL-8B-Instruct (561) or Qwen3.5-27B (551) answers <em>yes</em>, placed by V-Read's log p(yes) − log p(no) at the chosen block: true answers (slate) and hallucinated ones (clay), the object being absent from the picture according to COCO's annotations. Answers left of the threshold are flagged. Ringed dots are the examples below; the examples flagged most strongly include pictures where the annotation, rather than the model, may be wrong (a table in a lobby, a bowl of pasta), which is worth checking by eye.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 7 -->
   <h2 id="further">Further results</h2>
   <p>The paper's appendix tests each step in more detail. A selection of its figures, with their captions:</p>
 
@@ -287,7 +334,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
     <figcaption id="fx-cap"></figcaption>
   </figure>
 
-  <!-- ============================================================ 7 -->
+  <!-- ============================================================ 8 -->
   <h2 id="discussion">Discussion and limitations</h2>
   <p>V-Lens gives two cheap, label-free views into a vision-language model. V-Write shows where an answer comes from in the image: it localises the queried object about as often as KernelSHAP at roughly one-hundredth of the cost, identifies the tokens the answer depends on, and shifts when the question changes. V-Read shows what the model is about to say while it is still processing the image: it reads answers earlier than the logit lens on every model, matches the tuned lens and Patchscopes within a question at a fraction of their cost, and trains in minutes. Together they show where in the image and when in the network a decision is formed.</p>
   <p>SimonSays makes these questions testable through matched edits that alter one element of a real image while recording the changed pixels. Its three axes pair cues with behaviours they may or may not cause, and V-Lens separates what a model registers from what it acts on. The broader safety lesson is that a model's outputs need not reveal everything it has extracted from an image, while cheap internal readouts can expose the gap.</p>
