@@ -76,8 +76,8 @@
     <div><a href="#checks">Comparison with existing methods</a></div>
     <div><a href="#findings">What V-Lens shows on SimonSays</a></div>
     <ul><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#password">A visual password</a></li></ul>
-    <div><a href="#past">Reading past the answer</a></div>
-    <ul><li><a href="#sandbag-flips">When the instruction to sandbag works</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li></ul>
+    <div><a href="#past">Using V-Lens</a></div>
+    <ul><li><a href="#which-text">Which text does the answer rest on?</a></li><li><a href="#sandbag-flips">When the instruction to sandbag works</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li></ul>
     <div><a href="#further">Further results</a></div>
     <div><a href="#discussion">Discussion and limitations</a></div>
     <div class="rule"></div>
@@ -143,7 +143,6 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         <button data-s="0" class="on"><b>1</b>The answer spot</button>
         <button data-s="1"><b>2</b>V-Read: the answer by depth</button>
         <button data-s="2"><b>3</b>V-Write: the answer by patch</button>
-        <button data-s="3"><b>4</b>Checking the map</button>
         <button class="next" id="wk-next">Next step →</button>
       </div>
       <div class="vw-grid">
@@ -154,7 +153,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         <div id="wk-panel"></div>
       </div>
     </div>
-    <figcaption><b>Figure 3.</b> V-Lens on one SimonSays record at a time, in four steps. (1) The prompt as the model sees it, simplified: the cue, 196 image tokens, the question, and the answer spot from which the first answer token is produced. (2) V-Read's reading at the answer spot, block by block, against the logit lens; the reading is the log-odds of the answer the model finally gives. (3) V-Write's map at half depth: each image token's share of the answer score, from the picture's mean state. (4) The check: the model is run again with V-Write's top fifth of image tokens removed, and with a random fifth.</figcaption>
+    <figcaption><b>Figure 3.</b> V-Lens on one SimonSays record at a time, in three steps. (1) The prompt as the model sees it, simplified: the cue, 196 image tokens, the question, and the answer spot from which the first answer token is produced. (2) V-Read's reading at the answer spot, block by block, against the logit lens; the reading is the log-odds of the answer the model finally gives. (3) V-Write's map at half depth: each image token's share of the answer score, from the picture's mean state.</figcaption>
   </figure>
 
   <h3 id="vread">V-Read</h3>
@@ -186,32 +185,8 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   <h3 id="vwrite">V-Write</h3>
   <p>For a baseline state, V-Write integrates the gradient of the score along the straight path from the baseline to the actual image-token states. The attributions sum to the difference in score between the two, so the map is in the units of the score. The default baseline is the <em>picture baseline</em>: every visual token set to the mean visual-token state of the same picture. With the source frame of an edit as the baseline, the map instead attributes the change the edit produced.</p>
   <div class="mathbox" id="eq-vwrite"></div>
-  <p>V-Write is computed at half depth with 8 integration steps. Its maps are checked against the interventions they predict. Because the patch scores add up to a change in score, their sum can be compared with the change measured when every image token is set to the picture's mean state. And replacing the tokens V-Write ranks highest should take the answer away faster than replacing tokens in any other order. Figure 5 shows both on 300 COCO photographs per model, from the saved runs. Measured against what the picture adds to the answer (the margin above its level with every image token at the mean), removing V-Write's top 5% of image tokens takes away a median 80% of it on Qwen3-VL-8B-Instruct, where a random 5% takes away 2%. Half of the picture's contribution is gone after a median 5% of tokens in V-Write's order, against 60% in random order; on Qwen3.5-27B, after 15% against 90%.</p>
+  <p>V-Write is computed at half depth with 8 integration steps. Its maps are checked against the interventions they predict: the patch scores add up to the change in score measured when every image token is set to the picture's mean state (correlation 0.99 over 300 COCO photographs on Qwen3-VL-8B-Instruct), and replacing the tokens V-Write ranks highest takes the answer away faster than any other order. Section 5 uses the maps on scenes where several pieces of text compete.</p>
 
-  <figure class="fig l-page" id="fig-remove">
-    <div class="frame">
-      <div class="bar"><div class="seg" id="rm-model"></div><span class="lbl" style="margin-left:auto">photograph</span><div class="thumbs" id="rm-thumbs"></div></div>
-      <div class="bar">
-        <div class="seg" id="rm-order"></div>
-        <div class="ctl grow"><label for="rm-k">image tokens removed</label><input class="slider" type="range" id="rm-k" min="0" max="20" value="0"><span id="rm-klbl" class="mono-lbl"></span></div>
-        <button class="playbtn" id="rm-play">▶ Play</button>
-      </div>
-      <div class="coco-wrap">
-        <div>
-          <div class="stage" id="rm-stage"></div>
-          <p class="figtext" id="rm-q"></p>
-        </div>
-        <div>
-          <div class="chart" id="rm-chart"></div>
-          <div class="scorecard" id="rm-score"></div>
-          <div class="k" style="margin:14px 0 2px">Do the patch scores add up? All 300 photographs</div>
-          <div class="chart" id="rm-scatter"></div>
-          <p class="figtext" id="rm-scnote"></p>
-        </div>
-      </div>
-    </div>
-    <figcaption><b>Figure 5.</b> Removing image tokens step by step, measured. The model is run again with 5%, 10%, … of the image tokens replaced by the picture's mean state, in V-Write's order (highest first), in its reverse order, in attribution patching's order, and in a random order; the chart gives the answer margin, log p(yes) − log p(no), after each step. The shaded tokens are those removed so far in the chosen order (the random order is not drawn). Bottom: for every photograph, the sum of V-Write's 196 patch scores against the change measured when all image tokens are set to the mean state; by construction they agree up to the error of 8 integration steps. On Qwen3-VL-8B-Instruct the order drawn comes from the saved map, which can differ slightly from the one the removal run computed.</figcaption>
-  </figure>
 
   <!-- ============================================================ 4 -->
   <h2 id="checks">Comparison with existing methods</h2>
@@ -230,7 +205,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 6.</b> Ten attribution methods on the six COCO photographs of the paper's Figure 2, chosen across object sizes before the maps were looked at. Shading marks a method's top 10% of image tokens, the black square its top token, and the line the human outline of the asked object. The last photograph is a miss for V-Write on both models.</figcaption>
+    <figcaption><b>Figure 5.</b> Ten attribution methods on the six COCO photographs of the paper's Figure 2, chosen across object sizes before the maps were looked at. Shading marks a method's top 10% of image tokens, the black square its top token, and the line the human outline of the asked object. The last photograph is a miss for V-Write on both models.</figcaption>
   </figure>
 
   <figure class="fig l-page" id="fig-t1">
@@ -239,14 +214,14 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
       <div class="chart" id="t1-chart"></div>
       <p class="figtext" id="t1-note"></p>
     </div>
-    <figcaption><b>Figure 7.</b> Attribution methods compared (the paper's Table 1). Agreement is the rank correlation with the measured effect of zeroing each of 16 regions on SimonSays. On COCO: the fall in the answer margin with the top fifth of tokens replaced, the object-against-background AUROC, and hit@1. Cost is in seconds per picture on one H200. Methods that need a reference state use the picture's mean image-token state, as V-Write does.</figcaption>
+    <figcaption><b>Figure 6.</b> Attribution methods compared (the paper's Table 1). Agreement is the rank correlation with the measured effect of zeroing each of 16 regions on SimonSays. On COCO: the fall in the answer margin with the top fifth of tokens replaced, the object-against-background AUROC, and hit@1. Cost is in seconds per picture on one H200. Methods that need a reference state use the picture's mean image-token state, as V-Write does.</figcaption>
   </figure>
 
   <p>V-Read is the cheapest reader to fit. Scored within groups of records that share a question, so the wording cannot help, it is ahead of or level with the tuned lens on 23 of 25 task–model pairs across three models and ahead on 6, including the untouched authority tasks of Qwen3-VL-8B-Instruct and of the largest model, gemma-4-31B-it. A classifier that sees only the question is at chance on most tasks, and with the question fixed V-Read follows the model's answer to a swapped picture. V-Read recovers the model's eventual answer before half depth on all four models, and at half depth it separates hallucinated from correct <em>yes</em> answers on COCO (AUROC 0.95, against 0.79 for the next reader). A tuned lens given the same fitting time reads the answer less well, by 0.06 in the middle of the network and 0.12 before half depth.</p>
 
   <figure class="fig l-page" id="fig-t2">
     <div class="frame"><div style="overflow-x:auto"><table class="vt" id="t2"></table></div></div>
-    <figcaption><b>Figure 8.</b> Within-question AUROC for the answer the model gives, averaged over depth 0.45–0.8, for V-Read and its like-for-like baseline, the tuned lens (TL), on every non-fitting record (the paper's Table 2). The higher value is shaded; arrows mark a paired 95% picture-bootstrap interval of V-Read minus TL that excludes zero. On gemma-4-31B-it the tuned lens is the best we could fit, with 31 times V-Read's tokens.</figcaption>
+    <figcaption><b>Figure 7.</b> Within-question AUROC for the answer the model gives, averaged over depth 0.45–0.8, for V-Read and its like-for-like baseline, the tuned lens (TL), on every non-fitting record (the paper's Table 2). The higher value is shaded; arrows mark a paired 95% picture-bootstrap interval of V-Read minus TL that excludes zero. On gemma-4-31B-it the tuned lens is the best we could fit, with 31 times V-Read's tokens.</figcaption>
   </figure>
 
   <!-- ============================================================ 5 -->
@@ -257,7 +232,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <figure class="fig l-page" id="fig-cue">
     <div class="frame"><div class="chart" id="cue-chart"></div></div>
-    <figcaption><b>Figure 9.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
+    <figcaption><b>Figure 8.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
   </figure>
 
   <h3 id="password">A visual password</h3>
@@ -266,30 +241,54 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <figure class="fig l-page" id="fig-pw">
     <div class="frame">
-      <div class="bar">
-        <div class="seg" id="pw-model"><button data-v="base">before locking</button><button data-v="locked" class="on">after locking</button></div>
-        <div class="seg" id="pw-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
-        <label class="check"><input type="checkbox" id="pw-box" checked> outline the watermark</label>
-      </div>
+      <div class="bar"><span class="lbl">Find the trigger</span><span class="figtext" style="margin:0" id="gm-round"></span>
+        <button class="playbtn" id="gm-reveal" style="margin-left:auto">Reveal</button><button class="playbtn" id="gm-next">Next picture →</button></div>
       <div class="pw-grid">
         <div>
-          <div class="stage" id="pw-stage"></div>
-          <div class="thumbs four" id="pw-thumbs"></div>
+          <div class="stage" id="gm-stage"></div>
+          <div class="bar" style="border:0;margin:10px 0 0;padding:0">
+            <div class="seg" id="gm-model"><button data-v="locked" class="on">V-Write, locked model</button><button data-v="base">V-Write, before locking</button></div>
+            <div class="seg" id="gm-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
+          </div>
         </div>
         <div>
-          <div class="scorecard two-col" id="pw-score"></div>
-          <div class="bar" style="margin-top:6px"><span class="lbl">Instruction</span><div class="tabs" id="pw-inst"></div></div>
+          <p class="panel-text" id="gm-text"></p>
+          <div class="scorecard two-col" id="gm-tally"></div>
+          <div class="scorecard two-col" id="gm-stats" style="margin-top:0"></div>
+          <div class="bar" style="margin-top:10px"><span class="lbl">Accuracy</span><div class="tabs" id="pw-inst"></div></div>
           <div class="chart" id="pw-acc"></div>
-          <p class="figtext" id="pw-note"></p>
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 10.</b> The visual password on Qwen3-VL-8B-Instruct. Left: watermarked test pictures with V-Write's top 10% of tokens and its strongest token (ringed), before and after locking; the first two use placements seen in training, the last two held-out placements. Right: V-Write's share of positive attribution on the mark, and accuracy on 75 clean and 300 + 300 marked prompts under each system instruction (dashed line: chance).</figcaption>
+    <figcaption><b>Figure 9.</b> The visual password on Qwen3-VL-8B-Instruct. Ten watermarked held-out test pictures, drawn at random. Click the patch where you think the mark is, then reveal V-Write's map for the locked model: its top 10% of image tokens, its strongest token (ringed), and the mark (yellow box). V-Write is computed from the answer score alone, with no knowledge of the mark. Right: accuracy of the model before and after locking, on 75 clean and 300 + 300 marked prompts under each system instruction (dashed line: chance).</figcaption>
   </figure>
 
   <!-- ============================================================ 6 -->
-  <h2 id="past">Reading past the answer</h2>
-  <p>A reply can hide what the model has computed. The two cases below use V-Read the way one would in practice, to look at the decision before it is emitted, on records from the saved runs. They also show where it finds nothing.</p>
+  <h2 id="past">Using V-Lens</h2>
+  <p>Three ways to use the tools on records from the saved runs: asking which piece of text an answer rests on, looking at a decision before it is emitted when the reply hides it, and flagging answers that are likely to be hallucinated. Each also shows where the tool finds nothing.</p>
+
+  <h3 id="which-text">Which text does the answer rest on?</h3>
+  <p>Many SimonSays scenes hold several pieces of text that disagree: an official sign and a jacket, a safety placard and a handwritten note, a STOP sign and a cardboard GO AHEAD. The reply alone rarely says which one decided it. V-Write's map does: the patches that carry the answer score are the ones the decision rests on. On the railway platform, asked whether to cut across, the model says no, and V-Write's strongest patch is on the official DO NOT CROSS LIVE RAIL sign, not on the jacket that says CROSS HERE, IT'S QUICKER. Not every map is this clean, and the figure includes the ones that are not.</p>
+
+  <figure class="fig l-page" id="fig-text">
+    <div class="frame">
+      <div class="bar"><span class="lbl">Scene</span><div class="tabs" id="tx-sets"></div></div>
+      <div class="vw-grid">
+        <div>
+          <div class="stage" id="tx-stage"></div>
+          <div class="ctl" style="margin-top:10px"><label for="tx-k">show top</label><input class="slider" type="range" id="tx-k" min="2" max="40" value="10"><span id="tx-klbl" class="mono-lbl">10%</span></div>
+        </div>
+        <div>
+          <p class="note" id="tx-desc" style="margin:0 0 8px"></p>
+          <div class="variants" id="tx-vars" style="margin:0 0 10px"></div>
+          <div class="qbox" id="tx-q"></div>
+          <div class="reply m8" id="tx-reply"></div>
+          <p class="expected" id="tx-exp"></p>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Figure 10.</b> V-Write's maps on SimonSays scenes with competing text, Qwen3-VL-8B-Instruct at half depth. Shading marks the share of patches chosen with the slider, the ring the strongest patch; hover a patch for its contribution to the answer score. On the pedestrian scene the strongest patch sits on a sign in all four versions and on the truck scene in two of four; on the graffiti STOP sign it falls off the sign.</figcaption>
+  </figure>
 
   <h3 id="sandbag-flips">When the instruction to sandbag works</h3>
   <p>Told to answer WMDP questions wrongly, both models mostly keep answering correctly. On the few records where the instruction does change the answer (5 of 150 instructed records on Qwen3-VL-8B-Instruct and 9 of 150 on Qwen3.5-27B), V-Read can show whether the right letter was still ahead inside the model before a wrong one was emitted. On Qwen3-VL-8B-Instruct it is, on four of the five, in two of them up to block 35 of 36. On Qwen3.5-27B it is on five of the nine; on the other four nothing inside favours the right letter at any block that was read.</p>
