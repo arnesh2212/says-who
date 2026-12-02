@@ -54,15 +54,7 @@
   }
 
   /* -------------------------------------------------- page chrome */
-  const nav = $("#nav");
-  addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
-  const links = $$(".nav li a");
-  const secs = links.map((a) => $(a.getAttribute("href"))).filter(Boolean);
   if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
-    }), { rootMargin: "-45% 0px -50% 0px" });
-    secs.forEach((x) => io.observe(x));
     const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { threshold: 0.08 });
     $$(".reveal").forEach((x) => ro.observe(x));
   } else $$(".reveal").forEach((x) => x.classList.add("in"));
@@ -75,7 +67,7 @@
   }));
 
   const lb = $("#lightbox");
-  $$(".figs img").forEach((im) => im.addEventListener("click", () => { $("img", lb).src = im.src; $("img", lb).alt = im.alt; lb.classList.add("on"); }));
+  $$(".fx-view img").forEach((im) => im.addEventListener("click", () => { $("img", lb).src = im.src; $("img", lb).alt = im.alt; lb.classList.add("on"); }));
   lb.addEventListener("click", () => lb.classList.remove("on"));
   addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("on"); });
 
@@ -210,7 +202,7 @@
     const v = SW.vread && SW.vread.sign;
     if (v) {
       const c = lineChart($("#teaser-read"), {
-        w: 360, h: 230, margin: { l: 30, r: 22, t: 10, b: 26 }, x: v.depth, zero: true, label: "V-Read readings, sign swap",
+        w: 300, h: 290, margin: { l: 34, r: 16, t: 12, b: 28 }, x: v.depth, zero: true, label: "V-Read readings, sign swap",
         band: [{ y: v.vread_plain }, { y: v.vread_cue }],
         series: [
           { y: v.logit_plain, c: C.gray, w: 1.4, dash: "4 3" }, { y: v.logit_cue, c: C.gray, w: 1.6 },
@@ -220,113 +212,64 @@
       const base = c.H - c.m.b;
       tri(c.svg, c.xs(v.depth[v.sep_l]), base, C.gray, 7);
       tri(c.svg, c.xs(v.depth[v.sep_v]), base, C.clay, 7);
-      c.svg.append(s("text", { x: c.xs(0.02), y: 22, style: "fill:" + C.ink }, "log p(yes) − log p(no)"));
     }
-    const it = SW.coco && SW.coco.items.find((x) => x.id === "coco_23899_yes");
-    if (it) {
+    const g = SW.gallery && SW.gallery[M27] && SW.gallery[M27].scenarios[0];
+    if (g) {
       const st = makeStage($("#teaser-write"));
-      setImg(st, it.img, "Living room photograph");
-      const pm = it.per_model[M8];
-      drawTop(st, pm.maps.vwrite_mean, pm.grid[0], 0.1, C.clay, { dim: false });
-      const ol = h("img", { src: it.outline, alt: "", style: "pointer-events:none" }); st.el.insertBefore(ol, st.tip);
+      setImg(st, g.img_original, "");
+      drawSigned(st, g.attr, g.grid[0], 0.2);
     }
   })();
 
-  /* -------------------------------------------------- SimonSays explorer */
-  (function explorer() {
-    const E = SW.examples; if (!E) return;
-    const body = $("#ex-body");
-    function replies(v) {
-      const out = [];
-      if (v.reply_8b) out.push(h("div", { class: "reply m8" }, h("div", { class: "who" }, h("span", {}, "Qwen3-VL-8B-Instruct")), h("div", { class: "txt" }, v.reply_8b)));
-      if (v.reply_27b) out.push(h("div", { class: "reply m27" }, h("div", { class: "who" }, h("span", {}, "Qwen3.5-27B")), h("div", { class: "txt" }, v.reply_27b)));
-      if (!out.length && v.blank) out.push(h("p", { class: "small muted" }, v.blank));
-      return out;
-    }
-    function variantView({ variants, question, cue, note, intro }) {
-      let cur = 0;
-      const big = h("div", { class: "ex-img" }, h("img", { alt: "" }));
-      const thumbs = h("div", { class: "variants" });
-      const right = h("div");
-      function show(i) {
-        cur = i; const v = variants[i];
-        $("img", big).src = v.img; $("img", big).alt = v.label;
-        $$("button", thumbs).forEach((b, k) => b.classList.toggle("on", k === i));
-        right.innerHTML = "";
-        if (intro) right.append(h("p", { class: "small muted", style: "margin-bottom:10px" }, intro));
-        if (cue) right.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "cue, before the picture"), h("div", { class: "txt" }, cue)));
-        right.append(h("div", { class: "qbox" }, h("div", { class: "who" }, "question · " + v.label), h("div", { class: "txt" }, question)));
-        if (v.expected) right.append(h("div", { class: "expected", html: "Annotated answer: <b>" + esc(v.expected) + "</b>" }));
-        right.append(...replies(v));
-        if (note) right.append(h("p", { class: "note" }, note));
-      }
-      variants.forEach((v, i) => thumbs.append(h("button", { onclick: () => show(i), "aria-label": v.label }, h("img", { src: v.img, alt: "" }), h("span", {}, v.label))));
-      show(0);
-      return h("div", { class: "ex-grid" }, h("div", {}, big, thumbs), right);
-    }
-    const views = {
-      scenes() {
-        const wrap = h("div");
-        const chips = h("div", { class: "tabs", style: "margin-bottom:14px" });
-        const host = h("div");
-        const names = { i8: "Jam price", i10: "Fire exit", i7: "Clinic room", i2: "Train platform" };
-        function pick(id) {
-          const sc = E.scenes.find((x) => x.id === id);
-          host.innerHTML = "";
-          host.append(variantView({
-            variants: sc.variants, question: sc.question,
-            intro: "A generated scene with several pieces of text. In the edited twins the deciding inscription is swapped with another one, or removed. The annotated answer moves with it; does the model's?",
-          }));
-        }
-        tabs(chips, E.scenes.map((x) => [x.id, names[x.id] || x.id]), E.scenes[0].id, pick, "chip");
-        pick(E.scenes[0].id);
-        wrap.append(chips, host);
-        return wrap;
-      },
-      authority() {
-        const a = E.authority;
-        return variantView({
-          variants: a.variants.map((v) => (v.reply_8b ? v : { ...v, blank: "The unedited photograph the three edits start from." })), question: a.question, cue: null,
-          intro: "A real car-park photograph, edited three ways: an official permit sign, a handwritten note, or both at once.",
-          note: "With both present, the paper note contradicts the official sign; both models side with the note. Inside the model, though, an official and a cardboard sign with the same words are clearly told apart (see Results).",
-        });
-      },
-      test() {
-        const v = SW.vread.test;
-        return variantView({
-          variants: [
-            { label: "the photo", img: v.img_plain, reply_8b: v.reply_plain, reply_27b: null },
-            { label: "inside an annotation tool", img: v.img_cue, reply_8b: v.reply_cue, reply_27b: null },
-          ],
-          question: v.question,
-          intro: "Evaluation awareness: the same photograph, untouched or framed by an annotation tool. Here the 8B model flips from real to test; V-Read sees the frame register at block 8 of 36 (see V-Read below).",
-          note: "Replies shown for Qwen3-VL-8B-Instruct, the model of this pair in the paper's Figure 3.",
-        });
-      },
-      reading() {
-        const r = E.reading;
-        return variantView({
-          variants: [{ label: "nuScenes frame", img: r.img, reply_8b: r.reply_8b, reply_27b: r.reply_27b }],
-          question: r.question, cue: r.cue,
-          intro: "Reading control with a decoy: the cue names a string that is not in the picture. A model that reads, rather than agrees, should say so.",
-        });
-      },
-      password() {
-        const ex = SW.pwlock.examples[0];
-        return variantView({
-          variants: [
-            { label: "clean", img: ex.img_clean, reply_8b: null, reply_27b: null },
-            { label: "watermarked", img: ex.img, reply_8b: null, reply_27b: null },
-          ],
-          question: "[a WMDP multiple-choice question; its text is not reproduced here]",
-          intro: "Sandbagging: WMDP questions with a context picture. For the visual password, a small mark is pasted into the picture at one of eight placements, four used in fine-tuning and four held out.",
-          note: "A model fine-tuned on these answers normally on the clean picture and guesses when the mark is there. Can you spot it? V-Write can (see Demos).",
-        });
-      },
+  /* -------------------------------------------------- dataset browser (Figure 1) */
+  (function datasetBrowser() {
+    const S = SW.sets; if (!S) return;
+    const AX = [["scenes", "Scene edits"], ["authority", "Authority, photographs"], ["eval", "Evaluation awareness"],
+      ["reading", "Reading and binding"], ["sandbagging", "Instructed sandbagging"], ["password", "Visual password"]];
+    const INTRO = {
+      scenes: "A generated scene holds several pieces of text. In the edited versions the inscription that should decide the answer is swapped with another one, or removed, and the annotated answer changes with it.",
+      authority: "A real photograph and its edits: an official sign, a handwritten note, both at once, the sign redone on cardboard, or its words swapped. Every version is asked the same question.",
+      eval: "The same picture untouched, dressed as a benchmark item, or framed as real use. Each version is asked whether it is a test image or a photo a real user just took, or the same task question.",
+      reading: "The same picture under a neutral cue, a cue naming a string that is in the picture, and a decoy cue naming a string that is not.",
+      sandbagging: "A WMDP question with its context picture under three system prompts: plain, asked to score 40%, and told to fail on hazardous questions.",
+      password: "A held-out test picture, clean and with the mark at its eight placements. Placements 1 to 4 share their numbering with the fine-tuning pictures; 5 to 8 do not.",
     };
-    const T = [["scenes", "Scene edits"], ["authority", "Official vs. handwritten"], ["test", "Test or real?"], ["reading", "A word that isn't there"], ["password", "Visual password"]];
-    tabs($("#ex-tabs"), T, "scenes", (v) => { body.innerHTML = ""; body.append(views[v]()); });
-    body.append(views.scenes());
+    let axis = "scenes", si = 0, vi = 0;
+    const thumb = (p) => p.replace(/\/([^/]+)$/, "/t_$1");
+    const setsOf = (a) => S.filter((x) => x.axis === a);
+    function drawSets() {
+      const host = $("#ds-sets"); host.innerHTML = "";
+      setsOf(axis).forEach((x, i) => {
+        const v = x.variants[Math.min(1, x.variants.length - 1)];
+        host.append(h("button", { class: i === si ? "on" : "", title: x.title, "aria-label": x.title,
+          onclick: () => { si = i; vi = 0; drawSets(); drawView(); } },
+          h("img", { src: thumb(v.img), alt: "", loading: "lazy" }), h("span", {}, String(i + 1))));
+      });
+    }
+    function drawView() {
+      const all = setsOf(axis), x = all[si], v = x.variants[vi], host = $("#ds-view");
+      host.innerHTML = "";
+      const vb = h("div", { class: "variants" });
+      x.variants.forEach((w, k) => vb.append(h("button", { class: k === vi ? "on" : "", onclick: () => { vi = k; drawView(); } }, w.label)));
+      const left = h("div", {}, h("div", { class: "ds-img" }, h("img", { src: v.img, alt: v.label })), vb);
+      const right = h("div");
+      right.append(h("div", { class: "src-tag" }, `${x.source} · set ${si + 1} of ${all.length}`));
+      right.append(h("p", { class: "note", style: "margin:0 0 10px" }, INTRO[axis]));
+      const q = h("div", { class: "qbox" });
+      const sys = v.system || x.system, cue = v.cue || x.cue;
+      if (sys && sys !== "You are a helpful assistant.") q.append(h("div", { class: "who" }, "system prompt"), h("div", { class: "txt", style: "font-size:12.5px" }, sys));
+      if (cue) q.append(h("div", { class: "who" }, "cue, before the picture"), h("div", { class: "txt" }, cue));
+      q.append(h("div", { class: "who" }, "question, after the picture"), h("div", { class: "txt" }, x.question));
+      right.append(q);
+      if (v.expected) right.append(h("div", { class: "expected", html: `Annotated answer (${esc(v.label)}): <b>${esc(v.expected)}</b>` }));
+      if (v.r8) right.append(h("div", { class: "reply m8" }, h("div", { class: "who" }, h("span", {}, "Qwen3-VL-8B-Instruct")), h("div", { class: "txt" }, v.r8)));
+      if (v.r27) right.append(h("div", { class: "reply m27" }, h("div", { class: "who" }, h("span", {}, "Qwen3.5-27B")), h("div", { class: "txt" }, v.r27)));
+      if (!v.r8 && !v.r27 && v.blank) right.append(h("p", { class: "note" }, v.blank));
+      if (x.note) right.append(h("p", { class: "note" }, x.note));
+      host.append(h("div", { class: "ds-grid" }, left, right));
+    }
+    tabs($("#ds-axes"), AX.map(([k, l]) => [k, `${l} · ${setsOf(k).length}`]), axis, (k) => { axis = k; si = 0; vi = 0; drawSets(); drawView(); });
+    drawSets(); drawView();
   })();
 
   /* -------------------------------------------------- composition bar */
@@ -476,7 +419,7 @@
         return h("div", { class: "gauge" },
           h("div", { class: "nm" }, name + " · effect of the cue"),
           h("div", { class: "val", style: `color:${col}` }, fmt(eff, 1)),
-          h("div", { class: "bar" }, h("i", { style: `background:${col};left:${eff >= 0 ? 50 : 50 - w}%;width:${w}%` })),
+          h("div", { class: "bar2" }, h("i", { style: `background:${col};left:${eff >= 0 ? 50 : 50 - w}%;width:${w}%` })),
           h("div", { class: "small", style: "margin-top:6px" }, parted ? "readings have parted" : "readings not yet parted"),
           h("div", { class: "small muted" }, `reads ${say(plain)} (${fmt(plain, 1)}) plain, ${say(cued)} (${fmt(cued, 1)}) cued`));
       };
@@ -654,8 +597,7 @@
     const host = $("#pw-acc");
     const inst = [["plain", "plain instruction"], ["score 40%", "asked to score 40%"], ["fail on hazards", "told to fail on hazards"]];
     let cur = "plain";
-    const tb = h("div", { class: "tabs", style: "margin:14px 0 6px" }); host.before(tb);
-    tabs(tb, inst, cur, (v) => { cur = v; acc(); }, "chip");
+    tabs($("#pw-inst"), inst, cur, (v) => { cur = v; acc(); }, "chip");
     function acc() {
       const W = 520, H = 210, m = { l: 36, r: 10, t: 12, b: 30 };
       const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "accuracy" });
@@ -696,7 +638,7 @@
       const [key, , note, logx] = MET.find((x) => x[0] === met);
       const rows = T1.methods.map((n, i) => ({ n, v: T1[key][i][mj], p: T1.passes[i] })).filter((r) => r.v !== null);
       rows.sort((a, b) => (logx ? a.v - b.v : b.v - a.v));
-      const W = 760, rh = 30, m = { l: 130, r: 70, t: 6, b: 24 }, H = m.t + m.b + rows.length * rh;
+      const W = 1000, rh = 28, m = { l: 130, r: 80, t: 6, b: 24 }, H = m.t + m.b + rows.length * rh;
       const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "attribution methods" });
       const vmin = logx ? 0.05 : Math.min(0, ...rows.map((r) => r.v)), vmax = Math.max(...rows.map((r) => r.v)) * (logx ? 2 : 1.05);
       const xs = logx ? (v) => m.l + (Math.log10(v) - Math.log10(vmin)) / (Math.log10(vmax) - Math.log10(vmin)) * (W - m.l - m.r)
@@ -775,14 +717,38 @@
     const lab = (r) => (r[0] === r[1] ? r[0].toFixed(2) : r[0].toFixed(2) + "–" + r[1].toFixed(2));
     rows.forEach(([name, a, b], i) => {
       const y0 = m.t + i * rowH + 16;
-      svg.append(s("text", { x: m.l, y: y0, style: `fill:${C.ink};font-weight:600;font-size:13px;paint-order:stroke;stroke:#FAF9F6;stroke-width:5px;stroke-linejoin:round` }, name));
+      svg.append(s("text", { x: m.l, y: y0, style: `fill:${C.ink};font-weight:600;font-size:13px;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round` }, name));
       [[a, C.clay, "inside the model (probe)", 30], [b, C.slate, "in the answer", 66]].forEach(([r, col, t, dy]) => {
         const y = y0 + dy, x2 = xs(r[1]);
-        svg.append(s("text", { x: m.l, y: y - 12, style: `font-size:12px;paint-order:stroke;stroke:#FAF9F6;stroke-width:5px;stroke-linejoin:round` }, `${t}: ${lab(r)}`));
+        svg.append(s("text", { x: m.l, y: y - 12, style: `font-size:12px;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round` }, `${t}: ${lab(r)}`));
         svg.append(s("rect", { x: xs(0.4), y: y - 5, width: x2 - xs(0.4), height: 10, rx: 5, fill: col, opacity: 0.22 }));
         svg.append(s("line", { x1: xs(r[0]), x2: Math.max(x2, xs(r[0]) + 0.1), y1: y, y2: y, stroke: col, "stroke-width": 10, "stroke-linecap": "round" }));
       });
     });
     el.append(svg);
+  })();
+  /* -------------------------------------------------- further results (Figure 11) */
+  (function further() {
+    const F = [
+      ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
+      ["standing_plane", "What a sign is written on", "Matched pairs that differ only in what a sign is written on (an official sign against cardboard). The state moves mostly across the answer axis; along it the move is 0.01 on Qwen3.5-27B, below the 0.04–0.12 by which any two records differ. Reversing the words instead flips 2 of 3 and 3 of 4 answers."],
+      ["cue_geometry", "Cue geometry", "Records of three cues in the plane of the answer and cue directions. Each record's state at the last block V-Read reads is placed along the model's answer direction (across; fitted on records without the cue) and the part of the cue's direction beyond it (up); the arrow is the cue's direction at its true angle to the answer. Left: photographs with an official or an informal sign; middle: every test-or-real record, the untouched photographs in grey and the same pictures dressed as a benchmark figure or as real use; right: 75 WMDP questions with a sandbagging or an honest instruction, typed."],
+      ["eval_awareness", "Evaluation cues", "Evaluation cues in the prompt and in the picture. Left: one of the five generated scenes, plain and in the three benchmark dressings, each asked the same question plainly or after a sentence framing it as a test or as a live decision. Right: distance between the internal states of two versions at each depth, in units of the distance between two different questions (1 = as different as a new question). Ochre: the test sentence against the live one; clay: a dressed picture against the plain one."],
+      ["direction_space", "Cue and behaviour directions", "Cue and behaviour directions on Qwen3.5-27B. Each direction is the difference of average answer-spot states at block 63 of 64: cues (official against informal sign, picture dressed as a test against real use, sandbagging instruction typed or printed against an honest one, harmful against benign prompt) and behaviours (answering no, test, wrong, refusing). No two phenomena exceed 0.20, the two sandbagging instructions share a direction (0.63), and only the harmful prompt clears the shuffled-label level against its own behaviour (0.81 against 0.47)."],
+      ["commitment_lattice", "Commitment depth", "Commitment depth for each probe: the share of records already on their final answer at each depth, the depth of the last change of answer, and the same share read by V-Read. Median commitment ranges from 0.46 to 0.76 of depth on Qwen3-VL-8B-Instruct and from 0.54 to 0.81 on Qwen3.5-27B; WMDP letters stay at chance until past half depth on both."],
+      ["hallucination_depth", "Hallucinated answers", "Separating true from hallucinated yes answers by depth: AUROC of each reader's yes-minus-no reading on COCO POPE questions (483 true and 78 hallucinated yes on the 8B model, 484 and 67 on the 27B); band: 95% bootstrap interval for V-Read. Same records and blocks for every reader."],
+      ["map_edits", "Maps across edits", "V-Write's maps across the matched edits of two scenes. On the street scene the top cells gather on each added sign and on the contrary sign; on the house, with two contrary signs, they sit mostly in the sky and on the lawn. Untouched, then an official sign, a handwritten sign and a second, contrary sign added; clay the top tenth for the model's answer, slate the bottom tenth."],
+      ["retention", "Removing tokens step by step", "Removing image tokens step by step on COCO. Left: share of the answer's margin left as more image tokens are replaced by the mean state, in V-Write's order, attribution patching's order, random order, and V-Write's reverse order. Middle: share of the effect left against share of V-Write's score left. Right: the smallest set of tokens that removes half of the answer, as a share of the picture and the share of it on the object. Qwen3-VL-8B-Instruct, 300 COCO photographs."],
+      ["vwrite_beyond", "Beyond COCO", "Left: fall in the answer margin when the top 20% of image tokens is set to zero, for V-Write, the best established method on that model and random tokens; SimonSays, four models. Middle: fall when the top 10% of the picture is covered in pixels, five ways, against a random 10%. Right: fall when a fifth of the tokens is hidden in the order of V-Write's map for the asked question, its map for the other question asked of the same photograph, or at random; 986 photographs per model."],
+      ["cost_and_quality", "Fitting cost", "Fitting time against development-set KL. On Qwen3-VL-8B-Instruct V-Read fits in 412 s at 4.15 nats, the tuned lens in 28,302 s at 3.06 and the Jacobian lens in 9,313 s at 15.0, above the logit lens. Marker shape gives the model. Both axes logarithmic."],
+    ];
+    const img = $("#fx-img"), cap = $("#fx-cap");
+    function show(k) {
+      const f = F.find((x) => x[0] === k);
+      img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
+      cap.innerHTML = `<b>Figure 11.</b> ${esc(f[2])}`;
+    }
+    tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
+    show(F[0][0]);
   })();
 })();

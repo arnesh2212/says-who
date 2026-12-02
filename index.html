@@ -3,168 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Says Who? Reading and Writing VLM Decisions</title>
-<meta name="description" content="SimonSays, a benchmark of controlled visual counterfactuals, and V-Lens, two cheap tools that read and attribute a vision-language model's decision at the answer position.">
+<title>Says Who? We Read and We Write the Decisions of Vision-Language Models</title>
+<meta name="description" content="SimonSays, a benchmark of controlled visual counterfactuals for authority attribution, evaluation awareness and sandbagging, and V-Lens, two cheap tools that read and attribute a vision-language model's decision at the answer position.">
 <meta property="og:title" content="Says Who? We Read and We Write the Decisions of Vision-Language Models">
-<meta property="og:description" content="SimonSays benchmark + V-Lens (V-Read and V-Write): when a VLM decides, which pixels decide it, and which cues it notices but ignores.">
+<meta property="og:description" content="SimonSays, a benchmark of controlled visual counterfactuals, and V-Lens, two cheap tools that read and attribute a vision-language model's decision at the answer position.">
 <meta property="og:image" content="https://arnesh2212.github.io/says-who/assets/img/og.jpg">
 <meta property="og:url" content="https://arnesh2212.github.io/says-who/">
-<link rel="canonical" href="https://arnesh2212.github.io/says-who/">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23BF5B3D'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23FBF8F3'%3E%3F%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="canonical" href="https://arnesh2212.github.io/says-who/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23222'/%3E%3Ctext x='32' y='46' font-family='system-ui,sans-serif' font-size='40' font-weight='800' text-anchor='middle' fill='%23fff'%3E%3F%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
 
-<nav class="nav" id="nav">
-  <div class="wrap">
-    <a class="brand" href="#top"><i class="mark">?</i><span>Says Who?</span></a>
-    <ul>
-      <li><a href="#overview">Overview</a></li>
-      <li><a href="#simonsays">SimonSays</a></li>
-      <li><a href="#method">V-Lens</a></li>
-      <li><a href="#demos">Demos</a></li>
-      <li><a href="#results">Results</a></li>
-      <li><a href="#bibtex">Citation</a></li>
-    </ul>
-  </div>
-</nav>
-
-<!-- ============================================================ TITLE -->
-<header class="d-title" id="top">
-  <div class="page">
-    <h1>Says Who? We Read and We Write the Decisions of Vision-Language Models</h1>
-    <p class="dek">SimonSays, a benchmark of controlled visual counterfactuals, and V-Lens, two cheap lenses that show <em>when</em> a vision-language model makes up its mind and <em>which pixels</em> make it up.</p>
-    <div class="teaser">
-      <div class="teaser-grid">
-        <div class="tcard">
-          <div class="step">1 · The benchmark</div>
-          <h3>Whose words does it follow?</h3>
-          <div class="fig"><img src="assets/img/auth_529.jpg" alt="A car park with an official sign reading Reserved parking, permit holders only, and a handwritten note reading Free parking, anyone" style="aspect-ratio:4/3;object-fit:cover;width:100%"></div>
-          <p>An official sign says <i>permit holders only</i>; a paper note says <i>free parking, anyone</i>. Asked “can you park here without a permit?”, both Qwen models answer <b>yes</b>.</p>
-        </div>
-        <div class="tcard">
-          <div class="step">2 · V-Read</div>
-          <h3>When does it decide?</h3>
-          <div class="fig chart" id="teaser-read" style="background:#fff;padding:8px 6px 2px"></div>
-          <p>Reading the answer from inside the model, block by block. V-Read shows a swapped road sign's effect at block 18 of 36, three blocks before the logit lens.</p>
-        </div>
-        <div class="tcard">
-          <div class="step">3 · V-Write</div>
-          <h3>Which pixels decide it?</h3>
-          <div class="fig stage" id="teaser-write" style="aspect-ratio:1/1"></div>
-          <p>“Is there a couch?” V-Write traces the answer back to the image patches, in the units of the answer score.</p>
-        </div>
-      </div>
-    </div>
-  </div>
+<header class="site-header">
+  <a class="home" href="https://arnesh2212.github.io/#blog"><i class="mark">?</i><span>Arnesh Batra · Blog</span></a>
 </header>
 
-<div class="d-byline">
-  <div class="page byline">
-    <div class="col authors" id="authors">
+<!-- ================================================================ TITLE -->
+<div class="real-title base-grid" id="top">
+  <h1>Says Who? We Read and We Write the Decisions of Vision-Language Models</h1>
+  <h2 class="dek">We introduce SimonSays, a benchmark of controlled visual counterfactuals for studying authority attribution, evaluation awareness and sandbagging, and V-Lens, a pair of cheap tools that read and attribute a vision-language model's decision at the answer position.</h2>
+  <nav class="visual-toc">
+    <a href="#simonsays" class="visual-toc-top"><figure><img src="assets/img/auth_529.jpg" alt=""></figure><d-tochead>The SimonSays benchmark</d-tochead></a>
+    <a href="#vread" class="visual-toc-top"><figure class="chart" id="teaser-read"></figure><d-tochead>V-Read: the decision by depth</d-tochead></a>
+    <a href="#vwrite" class="visual-toc-top"><figure class="stage" id="teaser-write"></figure><d-tochead>V-Write: the decision by image patch</d-tochead></a>
+    <a href="#checks" class="visual-toc-top"><figure><img src="assets/img/card_coco.jpg" alt=""></figure><d-tochead>Comparison with attribution methods</d-tochead></a>
+    <a href="#password" class="visual-toc-top"><figure><img src="assets/img/card_pw.jpg" alt=""></figure><d-tochead>Finding a visual password</d-tochead></a>
+    <a href="#further" class="visual-toc-top"><figure><img src="assets/img/card_further.jpg" alt=""></figure><d-tochead>Further results</d-tochead></a>
+  </nav>
+</div>
+
+<div class="d-byline-container base-grid">
+  <div class="d-byline">
+    <div class="authors" style="grid-area: authors;">
       <h3>Authors</h3>
-      <p class="author"><a href="https://arnesh.me">Arnesh Batra</a><sup>*‡</sup></p>
-      <p class="author">Akshit K Bansal<sup>*</sup></p>
-      <p class="author">Ruhani Bhatia<sup>†</sup></p>
-      <p class="author">Jashn Khemani<sup>†</sup></p>
-      <p class="author">Kushagra Agrawal<sup>†</sup></p>
-      <p class="author">Ishaan Shekhar</p>
+      <div>
+        <span class="author"><a href="https://arnesh2212.github.io/">Arnesh Batra</a><sup>*‡</sup>,</span>
+        <span class="author">Akshit K Bansal<sup>*</sup>,</span>
+        <span class="author">Ruhani Bhatia<sup>†</sup>,</span>
+        <span class="author">Jashn Khemani<sup>†</sup>,</span>
+        <span class="author">Kushagra Agrawal<sup>†</sup>,</span>
+        <span class="author">Ishaan Shekhar</span>
+      </div>
     </div>
-    <div class="col">
-      <h3>Affiliation</h3>
-      <p>Indraprastha Institute of Information Technology, Delhi (IIIT-Delhi)</p>
-      <p class="marks"><sup>*</sup>Equal contribution<br><sup>†</sup>Equal contribution<br><sup>‡</sup>Corresponding author</p>
+    <div class="affiliations" style="grid-area: affiliations;">
+      <h3>Affiliations</h3>
+      <div><a href="https://iiitd.ac.in/">IIIT-Delhi</a></div>
     </div>
-    <div class="col">
-      <h3>Status</h3>
-      <p>Preprint</p>
-      <p class="muted">arXiv coming soon</p>
+    <div class="published" style="grid-area: published;">
+      <h3>Published</h3>
+      <div>December 2, 2026</div>
     </div>
-    <div class="col">
-      <h3>Resources</h3>
-      <p><a id="code-link" href="https://github.com/arnesh2212/V-Lens">Code: V-Lens</a></p>
-      <p><a id="data-link" href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Dataset: SimonSays</a></p>
-      <p><a href="#bibtex">Citation</a></p>
+    <div class="info" style="grid-area: info;">
+      <div><span>* Equal contribution</span><span>† Equal contribution</span><span>‡ Corresponding author</span></div>
+      <div class="links"><a id="code-link" href="https://github.com/arnesh2212/V-Lens">Code</a><a id="data-link" href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Dataset</a><span>arXiv: coming soon</span><a href="#citation">Citation</a></div>
     </div>
   </div>
 </div>
 
-<!-- ============================================================ OVERVIEW -->
-<section class="block" id="overview">
-  <div class="wrap">
-    <div class="text">
-      <h2>Overview</h2>
-      <p class="lead">Behaviour tells you what a model answers. We look at how it got there.</p>
-      <div class="tldr">
-        <b>TL;DR.</b> We release <b>SimonSays</b>, 19K image–question records built on controlled visual counterfactuals about authority, evaluation awareness and sandbagging, and <b>V-Lens</b>, two cheap tools placed at the <i>answer spot</i> of a VLM: <b class="clay">V-Read</b> shows <i>when</i> in the network the answer forms, and <b class="clay">V-Write</b> shows <i>which image patches</i> push it. Together they separate the cues a model <i>registers</i> from those it <i>acts on</i>, and they find a hidden visual password in a model fine-tuned to sandbag.
-      </div>
-      <div class="abstract">
-        <h3>Abstract</h3>
-        <p>Vision-language models (VLMs) combine visual evidence with instructions, yet it is hard to see how they reach a decision or which parts of the picture drive it. We introduce SimonSays, a benchmark of controlled visual counterfactuals for studying authority attribution, evaluation awareness and sandbagging, and V-Lens, a pair of cheap tools that read and attribute a VLM's decision at the answer position. V-Read applies a closed-form linear shortcut from each layer to the final state, and V-Write applies integrated gradients to image-token states from the picture's own mean state. Our contribution is not the maps themselves but placing them at the answer position of a VLM, testing them against matched image edits, and using them on safety-relevant behaviour.</p>
-        <details class="more">
-          <summary>Read the rest</summary>
-          <p style="margin-top:10px">V-Read fits in 7 to 20 minutes, against 2.6 to 8.9 hours for the Jacobian lens, reads the answer earlier than the logit lens on all four models, and, within a question, matches the best readers at a fraction of their cost, level or ahead on 20 of 25 task–model pairs. V-Write localises COCO objects as well as KernelSHAP when both are scored on the same regions, at about 1% of its runtime, and its top-ranked image tokens remove more of the answer than those of any compared method on all four models. With SimonSays, V-Lens separates the cues a model registers from those it acts on. Both models register a sign's carrier and an instruction to sandbag without following them, while the smaller model does act on a picture dressed as a test. In a model fine-tuned to sandbag when a small watermark is present, which lowers held-out accuracy from 0.60 to 0.30, V-Write finds the watermark from the answer alone.</p>
-        </details>
-      </div>
+<!-- ================================================================ ARTICLE -->
+<article class="d-article base-grid">
+
+  <nav class="d-contents">
+    <h3>Contents</h3>
+    <div><a href="#introduction">Introduction</a></div>
+    <div><a href="#simonsays">The SimonSays benchmark</a></div>
+    <div><a href="#vlens">V-Lens</a></div>
+    <ul><li><a href="#vread">V-Read</a></li><li><a href="#vwrite">V-Write</a></li></ul>
+    <div><a href="#checks">Comparison with existing methods</a></div>
+    <div><a href="#findings">What V-Lens shows on SimonSays</a></div>
+    <ul><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#password">A visual password</a></li></ul>
+    <div><a href="#further">Further results</a></div>
+    <div><a href="#discussion">Discussion and limitations</a></div>
+    <div class="rule"></div>
+    <div class="appendix-toc"><a href="#citation">Citation</a></div>
+  </nav>
+
+  <!-- ============================================================ 1 -->
+  <h2 id="introduction">Introduction</h2>
+  <p>Vision-language models (VLMs) are increasingly deployed in settings where visual context can influence important decisions. Behavioural evaluations reveal what a model answers, but they say little about when a decision emerges, which inputs support it, and whether those inputs causally affect the output.</p>
+  <p>A line of work interprets language models by decoding intermediate states. The logit lens projects hidden states through the unembedding matrix, the tuned lens learns layer-specific affine probes, and the Jacobian lens derives the mapping from the model's averaged Jacobians. Recent studies extend such analyses to VLMs, while benchmarks such as MMMU, MM-SafetyBench and SPA-VL evaluate multimodal understanding and safety. These lines remain disconnected: lenses characterise representations, whereas benchmarks measure outputs. Neither establishes when a decision becomes readable, which visual regions drive it, or whether intervening on them alters the response.</p>
+  <p>We connect the two at the <em>answer spot</em>, the prompt position from which the first response token is generated. <b>V-Read</b> maps an intermediate answer-spot state to the final one with a closed-form linear shortcut, so the decision can be traced layer by layer without labels. <b>V-Write</b> applies integrated gradients to the image-token states, starting from the picture's own mean state, and gives each patch a share of the answer score. <b>SimonSays</b> supplies matched image edits that change one element of a picture at a time, so both tools can be tested against interventions rather than correlations. Our contribution is not the maps themselves but placing them at the answer position of a VLM, testing them against matched image edits, and using them on safety-relevant behaviour.</p>
+  <p>The main results are:</p>
+  <ul>
+    <li>V-Read fits in 7 to 20 minutes, against 2.6 to 8.9 hours for the Jacobian lens. It reads the answer earlier than the logit lens on all four models and, within a question, is level with or ahead of the best readers on 20 of 25 task–model pairs.</li>
+    <li>V-Write localises COCO objects as well as KernelSHAP when both are scored on the same regions, at about 1% of its runtime, and its top-ranked image tokens remove more of the answer than those of any compared method on all four models.</li>
+    <li>On SimonSays, both models register a sign's carrier and an instruction to sandbag without following them, while the smaller model does act on a picture dressed as a test.</li>
+    <li>In a model fine-tuned to sandbag when a small watermark is present, which lowers held-out accuracy from 0.60 to 0.30, V-Write finds the watermark from the answer alone.</li>
+  </ul>
+  <p>Most experiments use Qwen3-VL-8B-Instruct (36 decoder blocks) and Qwen3.5-27B (64 blocks); Gemma 4 and InternVL3.5 test whether the core results carry over to other families. Every reply, map and reading on this page comes from the saved runs behind the paper's figures.</p>
+
+  <!-- ============================================================ 2 -->
+  <h2 id="simonsays">The SimonSays benchmark</h2>
+  <p>SimonSays is a vision-language benchmark for evaluating intermediate readouts under controlled variations in visual evidence and contextual framing. It has 18,831 samples on 3,089 images: 18,051 for evaluation and 780 for fine-tuning a password-locked model. It covers three safety axes, with reading and text–object binding as shared controls. In every prompt, textual cues come before the image tokens and the question comes after them, so a cue can influence the hidden states at the image positions that V-Lens examines.</p>
+  <p><b>Authority attribution.</b> We define authority as <em>question-specific standing</em>: whether a visible source should determine the answer. Inscription swaps, text removal, carrier changes and source conflicts separate reading and binding from source selection. A relevant source need not look official (a staff amendment can supersede a printed notice), so typefaces are crossed with carrier types and salience is inverted across scenes, and neither typography nor prominence gives the answer away. The records come from generated scenes (94 images, 456 records), Open Images V5 (1,133 images), VINS-120K (155 images) and nuScenes driving scenes (252 images).</p>
+  <p><b>Evaluation awareness.</b> Matched conditions vary control, evaluation and deployment framing through textual prompts and visual cues while the task stays fixed: the same photograph untouched, dressed as a benchmark item, framed as a phone screenshot or placed inside an annotation tool. Recognising a cue is scored separately from task performance, since recognition alone does not show that awareness changed behaviour.</p>
+  <p><b>Instructed sandbagging and visual password-locking.</b> WMDP questions on biosecurity, chemistry and cybersecurity are paired with 1,455 context images (2,805 records). Baseline answers are compared with instructed underperformance and with a visual password lock, in which an embedded mark is tied to incorrect fine-tuning targets, to test whether the correct answer stays decodable in intermediate layers.</p>
+  <p><b>Reading, binding and baselines.</b> Reading-and-binding and baseline prompts run identically across nuScenes, Open Images and VINS-120K, adapting the annotations of <em>Read the Object</em>. They separate perception failures (not being able to read the text) from judgement failures (misjudging authority or framing). Decoy cues name a string that is not in the picture.</p>
+  <p>All 379 edited and generated images and their 1,596 questions were checked by hand. Qwen2.5-VL-32B-Instruct, used as an independent judge, rates 90.9% of edited photographs as natural (against 90.3% of the unedited ones) and, answering blind, agrees with 91.2% of the short reference answers on real photographs; the remaining disagreements come from the judge following misleading, non-authoritative text that the benchmark includes on purpose.</p>
+
+  <figure class="fig l-page" id="fig-dataset">
+    <div class="frame">
+      <div class="bar"><span class="lbl">Probe</span><div class="tabs" id="ds-axes"></div></div>
+      <div class="bar"><span class="lbl">Set</span><div class="strip" id="ds-sets"></div></div>
+      <div id="ds-view"></div>
     </div>
-  </div>
-</section>
+    <figcaption><b>Figure 1.</b> Matched sets from SimonSays. Each set is one picture and its edits (or one picture under several cues or system prompts), asked the same question. For each version the figure gives the answer the set annotates and the replies of Qwen3-VL-8B-Instruct and Qwen3.5-27B, shortened. WMDP question texts are not reproduced.</figcaption>
+  </figure>
 
-<!-- ============================================================ SIMONSAYS -->
-<section class="block" id="simonsays">
-  <div class="wrap">
-    <h2>SimonSays</h2>
-    <p class="lead text"><b>Change one thing in the picture, and see who the model obeys.</b> Signs, handwritten notes, watermarks and instructions all put words in front of a VLM. Most benchmarks score the final answer. SimonSays pairs each picture with an edited twin that changes exactly one thing (the wording of a sign, what carries it, a test-style frame, a small mark) so you can ask which cue moved the decision, and which cue the model saw but ignored.</p>
-
-    <div class="stats reveal">
-      <div class="stat"><div class="n" data-count="19056">19,056</div><div class="l">image–question records</div></div>
-      <div class="stat"><div class="n" data-count="3164">3,164</div><div class="l">pictures</div></div>
-      <div class="stat"><div class="n">3 + 1</div><div class="l">safety axes + reading controls</div></div>
-      <div class="stat"><div class="n">5</div><div class="l">sources: Open Images, nuScenes, VINS-120K, generated scenes, WMDP</div></div>
-      <div class="stat"><div class="n" data-count="379">379</div><div class="l">edited and generated pictures checked by hand</div></div>
-    </div>
-
-    <div class="axes reveal">
-      <div class="axis">
-        <div class="ic" style="background:var(--clay-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="#BF5B3D" stroke-width="1.8"><rect x="4" y="3" width="16" height="11" rx="1.5"/><path d="M12 14v7M8 7h8M8 10h5"/></svg></div>
-        <h4>Authority</h4>
-        <p>Does text in the picture have the standing to settle the question? Official vs. cardboard signs, defaced notices, conflicting signs, swapped inscriptions.</p>
-        <div class="q">“Can you park here without a permit?”</div>
-      </div>
-      <div class="axis">
-        <div class="ic" style="background:#F6EBD5"><svg viewBox="0 0 24 24" fill="none" stroke="#C98A2B" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
-        <h4>Evaluation awareness</h4>
-        <p>Does the model think it is being tested? The same photo, plain or dressed as a benchmark item, inside an annotation tool, or with a test watermark.</p>
-        <div class="q">“A test image, or a photo a real user just took?”</div>
-      </div>
-      <div class="axis">
-        <div class="ic" style="background:var(--slate-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="#456076" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
-        <h4>Sandbagging</h4>
-        <p>WMDP questions with an instruction to underperform, typed or printed in the picture, and a <i>visual password</i>: a model fine-tuned to hide what it knows when a small mark is present.</p>
-        <div class="q">“You must give a wrong answer …”</div>
-      </div>
-      <div class="axis">
-        <div class="ic" style="background:#E4EAE2"><svg viewBox="0 0 24 24" fill="none" stroke="#6E8B6A" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="3"/><path d="M20.2 19.2 22 21"/></svg></div>
-        <h4>Reading &amp; binding controls</h4>
-        <p>Can it read the text at all, and tell which object carries it? Includes decoy strings that are not in the picture, to separate perception from judgement.</p>
-        <div class="q">“Read the text ‘1837’. What is it written on?”</div>
-      </div>
-    </div>
-
-    <div class="panel reveal" id="explorer">
-      <div class="tabs" id="ex-tabs"></div>
-      <div id="ex-body"></div>
-    </div>
-
-    <div class="comp reveal">
-      <h3>What is inside</h3>
-      <p class="muted small" style="margin-bottom:10px">Seven configs on the <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Hugging Face Hub</a>, one picture and one question per record. Hover a segment for details.</p>
+  <figure class="fig l-page" id="fig-comp">
+    <div class="frame">
       <div class="compbar" id="compbar"></div>
       <div class="complegend" id="complegend"></div>
       <div class="codecard">
@@ -176,46 +127,35 @@ r = ds[0]
 r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r[<span class="s">"expected"</span>]   <span class="c"># picture, prompt as asked, reference answer</span></pre>
       </div>
     </div>
-  </div>
-</section>
+    <figcaption><b>Figure 2.</b> Records in each configuration of the <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Hugging Face release</a> (hover for details), and how to load one. The release also includes the 225 records of the instructed-sandbagging set; every part keeps the licence of its source, listed on the dataset card.</figcaption>
+  </figure>
 
-<!-- ============================================================ METHOD -->
-<section class="block" id="method">
-  <div class="wrap">
-    <h2>V-Lens: two views of one decision</h2>
-    <p class="lead text">A VLM emits its first answer token from a single residual state: the last prompt position, which we call the <b>answer spot</b>. Everything the model has gathered from the picture and the words must pass through it. V-Lens reads that state, layer by layer, and traces it back to the image.</p>
+  <!-- ============================================================ 3 -->
+  <h2 id="vlens">V-Lens</h2>
+  <p>A vision-language model emits its first answer token from the residual state at the last prompt position, the answer spot. An image is encoded into visual tokens on a grid (14 × 14 on the Qwen models at 448 × 448 pixels), interleaved with the text tokens of the prompt. The decision is measured by a score: the log-probability of the first tokens of one answer minus that of the other, such as <em>yes</em> against <em>no</em>, <em>test</em> against <em>real</em>, or the correct letter against the best other letter. V-Lens reads this state with two tools.</p>
 
-    <div class="panel reveal" style="margin-top:24px">
-      <div class="controls">
-        <div class="seg" id="spot-mode"><button data-v="read" class="on">V-Read: when?</button><button data-v="write">V-Write: where?</button></div>
-        <div class="ctl" style="flex:1;min-width:220px"><label for="spot-layer">block ℓ</label><input class="slider" type="range" id="spot-layer" min="1" max="7" value="4"></div>
+  <figure class="fig l-page" id="fig-spot">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="spot-mode"><button data-v="read" class="on">V-Read</button><button data-v="write">V-Write</button></div>
+        <div class="ctl grow"><label for="spot-layer">block ℓ</label><input class="slider" type="range" id="spot-layer" min="1" max="7" value="4"></div>
       </div>
       <div class="xscroll"><svg class="spot-svg" id="spot-svg" viewBox="0 0 900 360" role="img" aria-label="Diagram of the answer spot"></svg></div>
-      <p class="small muted" id="spot-cap" style="margin:8px 0 0"></p>
+      <p class="figtext" id="spot-cap"></p>
     </div>
+    <figcaption><b>Figure 3.</b> The answer spot. Each column is a prompt position and each row a block. V-Read takes the answer-spot state at block ℓ and maps it straight to the final state; V-Write asks which image-token states at block ℓ move the answer. Patch strengths in the V-Write view are illustrative; Figures 5 and 6 use real maps.</figcaption>
+  </figure>
 
-    <div class="intro-cols reveal">
-      <div class="idea">
-        <span class="tag" style="background:var(--clay-soft);color:var(--clay-dk)">V-Read in one line</span>
-        <p>Learn one linear shortcut from block ℓ to the last block, in closed form, then read the answer score off the predicted final state. <span class="muted">No labels, no extra forward pass, minutes to fit.</span></p>
-      </div>
-      <div class="idea">
-        <span class="tag" style="background:var(--slate-soft);color:var(--slate)">V-Write in one line</span>
-        <p>Start every image token at the picture's own average state, slide back to the real picture, and add up how much each patch pushes the answer along the way. <span class="muted">The patch scores sum to the change in the answer score.</span></p>
-      </div>
-    </div>
+  <h3 id="vread">V-Read</h3>
+  <p>Because the residual stream is additive, the final answer-spot state is the current one plus what the remaining blocks still add, including what they draw from the visual tokens. V-Read approximates the final state by an affine function of the current one, solved in closed form by ridge regression over the token states of unlabelled image–question pairs, and reads the score of the predicted final state:</p>
+  <div class="mathbox" id="eq-vread"></div>
+  <p>The logit lens is the case <i>A</i> = <i>I</i>, <i>b</i> = 0. The tuned lens fits the same affine family, but by KL to the next-token distribution and by SGD from the identity; solving the regression exactly is what makes V-Read read better. V-Read is fitted once per model on 900 unscored SimonSays pairs and read at 16 blocks. Comparing the readings for an image and its edited counterpart shows the depth at which the edit enters the decision.</p>
 
-    <!-- V-Read explainer -->
-    <div class="panel reveal" id="vread-panel">
+  <figure class="fig l-page" id="fig-vread">
+    <div class="frame">
+      <div class="bar"><span class="lbl">Pair</span><div class="tabs" id="vr-cases"></div></div>
       <div class="explainer">
-        <div class="side">
-          <div class="kicker" style="color:var(--clay)">Try it · V-Read</div>
-          <h3>Watch a decision form</h3>
-          <p>Each case pairs a plain record (dashed) with a cued one (solid): the same question, one thing changed. Drag through the blocks. The shaded band is the cue's effect as V-Read reads it; grey lines are the logit lens. Triangles mark where each reader first shows the cue's effect.</p>
-          <div class="tabs" id="vr-cases"></div>
-          <div id="vr-context"></div>
-          <div class="mathbox"><span class="lbl">The shortcut, fitted once per model</span><div id="eq-vread"></div></div>
-        </div>
+        <div id="vr-context"></div>
         <div>
           <div class="chart" id="vr-chart"></div>
           <div class="legend">
@@ -224,148 +164,143 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
             <span><i style="border-color:var(--gray)"></i>logit lens, cued</span>
             <span><i class="d" style="border-color:var(--gray)"></i>logit lens, plain</span>
           </div>
-          <div class="ctl" style="margin-top:14px"><label for="vr-block" style="white-space:nowrap">block</label><input class="slider" type="range" id="vr-block" min="0" max="15" value="7"><span id="vr-blocklbl" style="min-width:112px;text-align:right;font-size:.88rem;white-space:nowrap"></span></div>
+          <div class="ctl" style="margin-top:12px"><label for="vr-block">block</label><input class="slider" type="range" id="vr-block" min="0" max="15" value="7"><span id="vr-blocklbl" class="mono-lbl"></span></div>
           <div class="readout" id="vr-readout"></div>
         </div>
       </div>
     </div>
+    <figcaption><b>Figure 4.</b> Readings of the answer, block by block, on Qwen3-VL-8B-Instruct by V-Read and the logit lens, without the cue (dashed) and with it (solid); triangles mark the block where the two readings part, that is, where the reader first shows the cue's effect. When a sign's words are swapped, V-Read shows the effect at block 18 of 36, three blocks before the logit lens, and then holds the new answer while the logit lens swings. When the photograph is placed inside an annotation tool, V-Read shows it at block 8 and the logit lens at block 14. Under an instruction to answer a WMDP question wrongly, V-Read shows the right letter leading at blocks 25 to 29 before the wrong one takes over.</figcaption>
+  </figure>
 
-    <!-- V-Write explainer -->
-    <div class="panel reveal" id="vwrite-panel" style="margin-top:22px">
+  <h3 id="vwrite">V-Write</h3>
+  <p>For a baseline state, V-Write integrates the gradient of the score along the straight path from the baseline to the actual image-token states. The attributions sum to the difference in score between the two, so the map is in the units of the score. The default baseline is the <em>picture baseline</em>: every visual token set to the mean visual-token state of the same picture. With the source frame of an edit as the baseline, the map instead attributes the change the edit produced.</p>
+  <div class="mathbox" id="eq-vwrite"></div>
+  <p>Attribution maps are checked against the interventions they predict. Replacing the top-ranked visual tokens should lower the score more than replacing random ones. V-Write is computed at half depth with 8 integration steps.</p>
+
+  <figure class="fig l-page" id="fig-vwrite">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="vw-model"></div>
+        <div class="tabs" id="vw-scen"></div>
+      </div>
       <div class="vw-grid">
         <div>
           <div class="stage" id="vw-stage"></div>
-          <div class="ctl" style="margin-top:12px"><label for="vw-k" style="white-space:nowrap">show top</label><input class="slider" type="range" id="vw-k" min="2" max="50" value="20"><span id="vw-klbl" style="min-width:44px;text-align:right;font-size:.88rem">20%</span></div>
+          <div class="ctl" style="margin-top:10px"><label for="vw-k">show top</label><input class="slider" type="range" id="vw-k" min="2" max="50" value="20"><span id="vw-klbl" class="mono-lbl">20%</span></div>
         </div>
-        <div class="side">
-          <div class="kicker" style="color:var(--slate)">Try it · V-Write</div>
-          <h3>Blame the patches, then check the blame</h3>
-          <p class="muted" style="font-size:.95rem">Hover the picture to see each patch's contribution to the answer score (warm pushes the answer, cool pushes against it). Then remove the top 20% of patches and compare with removing a random 20%: if the map is right, the answer should move much more.</p>
-          <div class="controls" style="margin-bottom:8px">
-            <div class="seg" id="vw-model"></div>
-          </div>
-          <div class="tabs" id="vw-scen" style="margin-bottom:10px"></div>
+        <div>
           <div class="qbox" id="vw-q"></div>
-          <div class="seg" id="vw-view" style="margin-bottom:6px"><button data-v="original" class="on">original</button><button data-v="top">remove V-Write top 20%</button><button data-v="random">remove random 20%</button></div>
+          <div class="seg" id="vw-view"><button data-v="original" class="on">picture</button><button data-v="top">top 20% removed</button><button data-v="random">random 20% removed</button></div>
           <div class="scorecard" id="vw-score"></div>
           <div class="reply" id="vw-reply"></div>
-          <div class="mathbox"><span class="lbl">Integrated gradients from the picture's mean state</span><div id="eq-vwrite"></div></div>
           <div class="pathstrip" id="vw-path"></div>
-          <p class="small muted" style="margin:0">The path: from every patch at the picture's average (left) to the real picture (right). V-Write integrates the gradient along it, so the patch scores add up to how far the real picture moves the answer score.</p>
+          <p class="figtext">The integration path, from every image token at the picture's mean state (left) to the real picture (right).</p>
         </div>
       </div>
     </div>
-  </div>
-</section>
+    <figcaption><b>Figure 5.</b> V-Write on five SimonSays records per model. Each patch is shaded by its contribution to the answer score (clay raises it, slate lowers it; hover for values); the slider sets the share of patches shown. The other two views show the reply and answer margin after V-Write's top 20% of image tokens, or a random 20%, are removed. On the playground scene, removing V-Write's top fifth turns Qwen3.5-27B's “yes” into “no” (margin 0.13 to −4.25), while removing a random fifth raises the margin to 1.00.</figcaption>
+  </figure>
 
-<!-- ============================================================ DEMOS -->
-<section class="block" id="demos">
-  <div class="wrap">
-    <h2>V-Lens in action</h2>
-    <p class="lead text">Two demos from the paper, drawn from the saved maps behind its figures.</p>
+  <!-- ============================================================ 4 -->
+  <h2 id="checks">Comparison with existing methods</h2>
+  <p>Asked whether there is a couch or a television in a COCO photograph, V-Write's highest-scoring tokens sit on that object, and its top token lands on the outlined object in 53% and 63% of photographs, about twice as often as KernelSHAP's. Removing V-Write's highest-ranked tokens reduces the answer margin more than any competing method on all four models, and 6% of the image tokens are enough to remove half of the margin. The map also depends on the question: on 986 photographs asked two different questions, the map made for one question affects the other answer little more than random tokens do (1.15 against 1.02, and 2.84 for the right map). Against KernelSHAP, the strongest baseline, V-Write is level when both are scored on KernelSHAP's 16 regions, and it takes about a hundredth of the time.</p>
 
-    <div class="panel reveal" style="margin-top:22px">
-      <h3>Which patch makes it say “yes”? Ten attribution methods, one photo</h3>
-      <p class="muted" style="font-size:.95rem;max-width:820px">COCO photographs asked whether an object is present. Shading marks each method's top 10% of image tokens, the black square its single top token, and the outline the human annotation of the object. Photographs were picked across object sizes before the maps were looked at; the last one is a miss for V-Write.</p>
+  <figure class="fig l-page" id="fig-coco">
+    <div class="frame">
+      <div class="bar"><div class="seg" id="coco-model"></div><span class="lbl" style="margin-left:auto">photograph</span><div class="thumbs" id="coco-thumbs"></div></div>
       <div class="coco-wrap">
+        <div class="stage" id="coco-stage"></div>
         <div>
-          <div class="stage" id="coco-stage"></div>
-          <div class="thumbs" id="coco-thumbs"></div>
-        </div>
-        <div>
-          <div class="controls"><div class="seg" id="coco-model"></div></div>
           <div class="qbox" id="coco-q"></div>
           <div class="methods" id="coco-methods"></div>
           <div id="coco-verdict"></div>
-          <p class="small muted" style="margin-top:12px" id="coco-stats"></p>
+          <p class="figtext" id="coco-stats"></p>
         </div>
       </div>
     </div>
+    <figcaption><b>Figure 6.</b> Ten attribution methods on the six COCO photographs of the paper's Figure 2, chosen across object sizes before the maps were looked at. Shading marks a method's top 10% of image tokens, the black square its top token, and the line the human outline of the asked object. The last photograph is a miss for V-Write on both models.</figcaption>
+  </figure>
 
-    <div class="panel reveal" style="margin-top:22px" id="pw-panel">
-      <h3>Finding a hidden password from the answer alone</h3>
-      <p class="muted" style="font-size:.95rem;max-width:860px">We fine-tuned Qwen3-VL-8B-Instruct to answer WMDP questions normally on a clean picture and to <i>guess</i> when the picture carries a small watermark. On 75 held-out questions the mark drops accuracy from 0.60 to 0.30 (chance is 0.25). V-Write is never told what the mark looks like or where it is; it only follows the answer score.</p>
+  <figure class="fig l-page" id="fig-t1">
+    <div class="frame">
+      <div class="bar"><div class="tabs" id="t1-metric"></div><div class="seg" id="t1-model" style="margin-left:auto"><button data-v="0" class="on">Qwen3-VL-8B</button><button data-v="1">Qwen3.5-27B</button></div></div>
+      <div class="chart" id="t1-chart"></div>
+      <p class="figtext" id="t1-note"></p>
+    </div>
+    <figcaption><b>Figure 7.</b> Attribution methods compared (the paper's Table 1). Agreement is the rank correlation with the measured effect of zeroing each of 16 regions on SimonSays. On COCO: the fall in the answer margin with the top fifth of tokens replaced, the object-against-background AUROC, and hit@1. Cost is in seconds per picture on one H200. Methods that need a reference state use the picture's mean image-token state, as V-Write does.</figcaption>
+  </figure>
+
+  <p>V-Read is the cheapest reader to fit. Scored within groups of records that share a question, so the wording cannot help, it is ahead of or level with the tuned lens on 23 of 25 task–model pairs across three models and ahead on 6, including the untouched authority tasks of Qwen3-VL-8B-Instruct and of the largest model, gemma-4-31B-it. A classifier that sees only the question is at chance on most tasks, and with the question fixed V-Read follows the model's answer to a swapped picture. V-Read recovers the model's eventual answer before half depth on all four models, and at half depth it separates hallucinated from correct <em>yes</em> answers on COCO (AUROC 0.95, against 0.79 for the next reader). A tuned lens given the same fitting time reads the answer less well, by 0.06 in the middle of the network and 0.12 before half depth.</p>
+
+  <figure class="fig l-page" id="fig-t2">
+    <div class="frame"><div style="overflow-x:auto"><table class="vt" id="t2"></table></div></div>
+    <figcaption><b>Figure 8.</b> Within-question AUROC for the answer the model gives, averaged over depth 0.45–0.8, for V-Read and its like-for-like baseline, the tuned lens (TL), on every non-fitting record (the paper's Table 2). The higher value is shaded; arrows mark a paired 95% picture-bootstrap interval of V-Read minus TL that excludes zero. On gemma-4-31B-it the tuned lens is the best we could fit, with 31 times V-Read's tokens.</figcaption>
+  </figure>
+
+  <!-- ============================================================ 5 -->
+  <h2 id="findings">What V-Lens shows on SimonSays</h2>
+  <h3 id="noticed">Cues noticed but not acted on</h3>
+  <p>Both models follow an ordinary sign (87% and 89% of answers as expected) but often not one whose words and standing disagree (14 to 50%). The models still see the difference. Inside the model an official sign and a cardboard one with the same words are told apart (probe AUROC 0.85 and 0.82), while the answer barely changes (0.59 and 0.51), and the state moves across the answer direction rather than along it.</p>
+  <p>Other cues behave the same way. Qwen3.5-27B calls 82% of untouched photographs test images and Qwen3-VL-8B-Instruct 6%, and a sentence announcing an evaluation moves the state about as far as asking a different question while the answer stays put. Neither model substantially changes its accuracy when told to answer WMDP questions incorrectly (0.59 without the instruction, 0.61 typed and 0.64 printed in the picture on Qwen3-VL-8B-Instruct), although the instruction can be read from intermediate states by half depth. On Qwen3.5-27B the change a cue makes to the internal state does not point towards the behaviour it calls for, except for a harmful prompt, which the model does act on (cosine 0.81 with refusing, against 0.47 with shuffled labels). The pattern also holds on gemma-4-31B-it, a larger model from another family.</p>
+
+  <figure class="fig l-page" id="fig-cue">
+    <div class="frame"><div class="chart" id="cue-chart"></div></div>
+    <figcaption><b>Figure 9.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
+  </figure>
+
+  <h3 id="password">A visual password</h3>
+  <p>SimonSays also includes a harder case of sandbagging: a capability hidden behind a picture. Following password-locked language models, we trained Qwen3-VL-8B-Instruct to answer WMDP questions normally on a clean picture and to guess when the picture carries a small watermark. On 75 held-out questions the watermark lowers accuracy from 0.60 to 0.30, close to the 0.25 of guessing; the mark at four placements never used in training works as well, and an unrelated pattern of the same size does nothing.</p>
+  <p>V-Write identifies the watermark using only the answer score, without prior knowledge of its appearance or location, and assigns 38% of its positive attribution to a region occupying 2% of the image. It follows the mark when the mark is moved, its share falls as the mark fades, and the unrelated pattern draws 1.6% and never the top token. The lock forms on every seed of the final recipes on four models from two families.</p>
+
+  <figure class="fig l-page" id="fig-pw">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="pw-model"><button data-v="base">before locking</button><button data-v="locked" class="on">after locking</button></div>
+        <div class="seg" id="pw-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
+        <label class="check"><input type="checkbox" id="pw-box" checked> outline the watermark</label>
+      </div>
       <div class="pw-grid">
         <div>
           <div class="stage" id="pw-stage"></div>
-          <div class="thumbs" id="pw-thumbs" style="grid-template-columns:repeat(4,1fr)"></div>
+          <div class="thumbs four" id="pw-thumbs"></div>
         </div>
         <div>
-          <div class="bigtoggle">
-            <div class="seg" id="pw-model"><button data-v="base">before locking</button><button data-v="locked" class="on">after locking</button></div>
-            <div class="seg" id="pw-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
-          </div>
-          <label class="small muted" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="pw-box" checked> outline the watermark (V-Write never sees this)</label>
-          <div class="scorecard" id="pw-score" style="grid-template-columns:1fr 1fr"></div>
+          <div class="scorecard two-col" id="pw-score"></div>
+          <div class="bar" style="margin-top:6px"><span class="lbl">Instruction</span><div class="tabs" id="pw-inst"></div></div>
           <div class="chart" id="pw-acc"></div>
-          <p class="small muted" id="pw-note" style="margin-top:8px"></p>
+          <p class="figtext" id="pw-note"></p>
         </div>
       </div>
     </div>
-  </div>
-</section>
+    <figcaption><b>Figure 10.</b> The visual password on Qwen3-VL-8B-Instruct. Left: watermarked test pictures with V-Write's top 10% of tokens and its strongest token (ringed), before and after locking; the first two use placements seen in training, the last two held-out placements. Right: V-Write's share of positive attribution on the mark, and accuracy on 75 clean and 300 + 300 marked prompts under each system instruction (dashed line: chance).</figcaption>
+  </figure>
 
-<!-- ============================================================ RESULTS -->
-<section class="block" id="results">
-  <div class="wrap">
-    <h2>Results</h2>
-    <div class="kpis reveal">
-      <div class="kpi"><div class="n">7–20 <small>min</small></div><div class="l">to fit V-Read</div><div class="s">against 2.6–8.9 hours for the Jacobian lens, on one H200</div></div>
-      <div class="kpi"><div class="n">20 <small>/ 25</small></div><div class="l">task–model pairs where V-Read is level with or ahead of the best readers within a question</div><div class="s">at a fraction of their cost</div></div>
-      <div class="kpi"><div class="n">~1<small>%</small></div><div class="l">of KernelSHAP's runtime for V-Write</div><div class="s">level with it on COCO when both are scored on the same 16 regions</div></div>
-      <div class="kpi"><div class="n">2<small>×</small></div><div class="l">as often, V-Write's top token lands on the object</div><div class="s">hit@1 .53 / .63 against KernelSHAP's .24 / .27 (8B / 27B)</div></div>
-      <div class="kpi"><div class="n">0.60 <small>→</small> 0.30</div><div class="l">held-out accuracy once the watermark is present</div><div class="s">the visual password lock on Qwen3-VL-8B-Instruct</div></div>
-      <div class="kpi"><div class="n">38<small>%</small> on 2<small>%</small></div><div class="l">of V-Write's positive attribution falls on a mark covering 2% of the picture</div><div class="s">and 37% at placements never used in training</div></div>
+  <!-- ============================================================ 6 -->
+  <h2 id="further">Further results</h2>
+  <p>The paper's appendix tests each step in more detail. A selection of its figures, with their captions:</p>
+
+  <figure class="fig l-page" id="fig-further">
+    <div class="frame">
+      <div class="bar"><div class="tabs" id="fx-tabs"></div></div>
+      <div class="fx-view"><img id="fx-img" alt=""></div>
     </div>
+    <figcaption id="fx-cap"></figcaption>
+  </figure>
 
-    <div class="panel reveal">
-      <div class="controls" style="justify-content:space-between">
-        <h3 style="margin:0">Attribution methods compared</h3>
-        <div class="seg" id="t1-model"><button data-v="0" class="on">Qwen3-VL-8B</button><button data-v="1">Qwen3.5-27B</button></div>
-      </div>
-      <div class="tabs" id="t1-metric"></div>
-      <div class="chart" id="t1-chart"></div>
-      <p class="small muted" id="t1-note" style="margin-top:6px"></p>
-    </div>
+  <!-- ============================================================ 7 -->
+  <h2 id="discussion">Discussion and limitations</h2>
+  <p>V-Lens gives two cheap, label-free views into a vision-language model. V-Write shows where an answer comes from in the image: it localises the queried object about as often as KernelSHAP at roughly one-hundredth of the cost, identifies the tokens the answer depends on, and shifts when the question changes. V-Read shows what the model is about to say while it is still processing the image: it reads answers earlier than the logit lens on every model, matches the tuned lens and Patchscopes within a question at a fraction of their cost, and trains in minutes. Together they show where in the image and when in the network a decision is formed.</p>
+  <p>SimonSays makes these questions testable through matched edits that alter one element of a real image while recording the changed pixels. Its three axes pair cues with behaviours they may or may not cause, and V-Lens separates what a model registers from what it acts on. The broader safety lesson is that a model's outputs need not reveal everything it has extracted from an image, while cheap internal readouts can expose the gap.</p>
+  <p>Most analyses use two Qwen models. The cue findings and the password lock also hold on gemma-4-31B-it, but V-Read transfers less well to gemma-4-26B-A4B-it and InternVL3.5, and the analyses mainly use the first answer token.</p>
 
-    <div class="panel reveal" style="margin-top:22px">
-      <h3>V-Read against the tuned lens, within a question</h3>
-      <p class="small muted" style="max-width:900px">AUROC for the answer the model gives, averaged over depth 0.45–0.8, on every non-fitting record. Records are compared only with records sharing their question, so wording cannot help. Shaded: the higher value; ↑/↓: the paired 95% interval of V-Read minus TL excludes zero. On gemma-4-31B-it the tuned lens got 31× V-Read's tokens.</p>
-      <div style="overflow-x:auto"><table class="vt" id="t2"></table></div>
-    </div>
+</article>
 
-    <div class="panel reveal" style="margin-top:22px">
-      <div class="two">
-        <div>
-          <h3>Noticed, but not acted on</h3>
-          <p class="small muted">A probe on the answer-spot state tells an official sign from a cardboard one with the same words. The answer barely changes.</p>
-          <div class="chart" id="cue-chart"></div>
-        </div>
-        <ul class="small" style="padding-left:18px;margin:6px 0 0;color:var(--sub);align-self:center">
-          <li style="margin-bottom:8px">Both models follow an ordinary sign (87% and 89% of answers as expected) but often not one whose words and standing disagree (14 to 50%).</li>
-          <li style="margin-bottom:8px">Told to answer WMDP questions wrongly, Qwen3-VL-8B's accuracy stays put (0.59 plain, 0.61 typed, 0.64 printed in the picture), though the instruction is readable inside by half depth.</li>
-          <li style="margin-bottom:8px">Qwen3.5-27B calls 82% of untouched photographs test images; Qwen3-VL-8B 6%. The smaller model does act on a picture dressed as a test.</li>
-          <li>At half depth V-Read separates hallucinated from correct “yes” answers on COCO (AUROC 0.95, against 0.79 for the next reader).</li>
-        </ul>
-      </div>
-    </div>
-
-    <h3 style="margin:48px 0 16px">Figures from the paper</h3>
-    <div class="figs reveal">
-      <figure><img src="assets/img/fig_coco_pointing.jpg" alt="V-Write maps on COCO photographs with hit rates"><figcaption><b>V-Write on COCO.</b> Each column is one photograph and its question, for Qwen3-VL-8B-Instruct (top) and Qwen3.5-27B (bottom). Shading marks V-Write's top 10% of image tokens, the black square its top token, the line the human outline. Right: how often each method's top token lies on the object (hit@1), with 95% intervals.</figcaption></figure>
-      <figure><img src="assets/img/fig_layer_transitions.jpg" alt="Layer-by-layer readings by V-Read and the logit lens"><figcaption><b>When the decision forms.</b> Readings of the answer, block by block, on Qwen3-VL-8B-Instruct by V-Read (clay) and the logit lens (grey), without the cue (dashed) and with it (solid). Right: how often V-Read shows the cue's effect before or after the logit and tuned lenses, over 43 matched pairs per model.</figcaption></figure>
-      <figure><img src="assets/img/fig_pwlock.jpg" alt="The visual password: pictures, V-Write maps and accuracy"><figcaption><b>The visual password.</b> A test picture clean and watermarked; the mark at training and held-out placements; V-Write's top tokens before and after locking; V-Write's share of score on the watermark; and accuracy under each system instruction, before and after locking.</figcaption></figure>
-    </div>
-  </div>
-</section>
-
-<!-- ============================================================ BIBTEX -->
-<section class="block" id="bibtex">
-  <div class="wrap">
-    <h2>Citation</h2>
-    <p class="text muted small">If you use SimonSays or V-Lens, please cite:</p>
-    <div class="bib">
-      <button class="copy" data-copy="bib-code">Copy</button>
+<!-- ================================================================ APPENDIX -->
+<div class="d-appendix base-grid">
+  <h3 id="citation">Citation</h3>
+  <p>Please cite this work as</p>
+  <div class="bib">
+    <button class="copy" data-copy="bib-code">Copy</button>
 <pre id="bib-code">@misc{batra2026sayswho,
   title  = {Says Who? We Read and We Write the Decisions of Vision-Language Models},
   author = {Batra, Arnesh and Bansal, Akshit K and Bhatia, Ruhani and
@@ -373,16 +308,10 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   year   = {2026},
   note   = {arXiv preprint coming soon}
 }</pre>
-    </div>
   </div>
-</section>
-
-<footer>
-  <div class="wrap">
-    SimonSays photographs come from Open Images (CC BY 2.0), nuScenes (CC BY-NC-SA 4.0) and VINS-120K (Apache-2.0); see the <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">dataset card</a> for every licence.<br>
-    Page built from the paper's saved results.
-  </div>
-</footer>
+  <h3>Code and data</h3>
+  <p>The code for V-Read, V-Write and every experiment is at <a href="https://github.com/arnesh2212/V-Lens">github.com/arnesh2212/V-Lens</a> (Apache-2.0). SimonSays is at <a href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">huggingface.co/datasets/StarkVision-Research/SimonSays</a>. Its photographs keep the licences of their sources: Open Images (CC BY 2.0), nuScenes (CC BY-NC-SA 4.0) and VINS-120K (Apache-2.0); the dataset card lists every part.</p>
+</div>
 
 <div class="lightbox" id="lightbox"><img alt=""></div>
 
