@@ -91,15 +91,17 @@ d-tochead { display: block; color: #333; font-weight: 600; line-height: 1.3em; f
 
 /* ------------------------------------------------ byline */
 .d-byline-container { border-bottom: 1px solid var(--rule); padding: 20px 0; }
-.d-byline { grid-column: text; display: grid; grid-template-columns: [authors info-start] 5fr [affiliations published] 1fr [info-end]; grid-template-rows: [authors-start affiliations-start] auto [affiliations-end published-start] auto [published-end] auto [authors-end info] auto; font-size: 0.8rem; line-height: 1.8em; grid-gap: 4px 20px; }
-.d-byline h3 { font-size: 0.6rem; font-weight: 400; color: var(--faint); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .02em; }
+.d-byline { grid-column: text; display: grid; grid-template-columns: [authors info-start] 5fr [affiliations published] 1fr [info-end]; grid-template-rows: [authors-start affiliations-start] auto [affiliations-end published-start] auto [published-end] auto [authors-end info] auto; font-size: 0.95rem; line-height: 1.8em; grid-gap: 4px 24px; }
+.d-byline h3 { font-size: 0.68rem; font-weight: 400; color: var(--faint); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .02em; }
 .d-byline .authors div { line-height: 1.6; text-wrap: balance; }
+.d-byline .affiliations div { line-height: 1.6; white-space: nowrap; }
 .d-byline .author { margin-right: 6px; white-space: nowrap; color: var(--ink-strong); }
 .d-byline .authors sup { font-size: 80%; margin-left: 1px; }
 .d-byline a { color: inherit; text-decoration: none; }
 .d-byline a:hover { text-decoration: underline; }
 .d-byline .info { color: var(--faint); font-size: 80%; line-height: 1.5; margin-top: 8px; }
-.d-byline .info span, .d-byline .info a { margin-right: 14px; white-space: nowrap; }
+.d-byline .info > div { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.d-byline .info span, .d-byline .info a { white-space: nowrap; }
 .d-byline .info .links { margin-top: 4px; }
 .d-byline .info .links a { color: var(--ink-strong); text-decoration: underline; text-decoration-color: rgba(0,0,0,.35); text-underline-offset: 2px; }
 
