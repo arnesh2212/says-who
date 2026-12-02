@@ -390,7 +390,7 @@
         } else if (tk.k === "a") {
           svg.append(s("circle", { cx: x(i), cy: Y0 + 21, r: 12, fill: C.clay }));
         } else {
-          svg.append(s("text", { x: x(i), y: Y0 + 26, "text-anchor": "middle", style: `font-size:13px;fill:${tk.k === "cue" ? C.ochre : C.ink};font-family:Inter,sans-serif` }, tk.t));
+          svg.append(s("text", { x: x(i), y: Y0 + 26, "text-anchor": "middle", style: `font-size:13px;fill:${tk.k === "cue" ? C.ochre : C.ink}` }, tk.t));
         }
       });
       // group labels
@@ -775,10 +775,10 @@
     const lab = (r) => (r[0] === r[1] ? r[0].toFixed(2) : r[0].toFixed(2) + "–" + r[1].toFixed(2));
     rows.forEach(([name, a, b], i) => {
       const y0 = m.t + i * rowH + 16;
-      svg.append(s("text", { x: m.l, y: y0, style: `fill:${C.ink};font-weight:600;font-size:13px` }, name));
+      svg.append(s("text", { x: m.l, y: y0, style: `fill:${C.ink};font-weight:600;font-size:13px;paint-order:stroke;stroke:#FAF9F6;stroke-width:5px;stroke-linejoin:round` }, name));
       [[a, C.clay, "inside the model (probe)", 30], [b, C.slate, "in the answer", 66]].forEach(([r, col, t, dy]) => {
         const y = y0 + dy, x2 = xs(r[1]);
-        svg.append(s("text", { x: m.l, y: y - 12, style: `font-size:12px` }, `${t}: ${lab(r)}`));
+        svg.append(s("text", { x: m.l, y: y - 12, style: `font-size:12px;paint-order:stroke;stroke:#FAF9F6;stroke-width:5px;stroke-linejoin:round` }, `${t}: ${lab(r)}`));
         svg.append(s("rect", { x: xs(0.4), y: y - 5, width: x2 - xs(0.4), height: 10, rx: 5, fill: col, opacity: 0.22 }));
         svg.append(s("line", { x1: xs(r[0]), x2: Math.max(x2, xs(r[0]) + 0.1), y1: y, y2: y, stroke: col, "stroke-width": 10, "stroke-linecap": "round" }));
       });

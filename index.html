@@ -13,7 +13,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23BF5B3D'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23FBF8F3'%3E%3F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -21,56 +21,24 @@
 
 <nav class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="#top">Says Who<span>?</span></a>
+    <a class="brand" href="#top"><i class="mark">?</i><span>Says Who?</span></a>
     <ul>
       <li><a href="#overview">Overview</a></li>
       <li><a href="#simonsays">SimonSays</a></li>
       <li><a href="#method">V-Lens</a></li>
       <li><a href="#demos">Demos</a></li>
       <li><a href="#results">Results</a></li>
-      <li><a href="#bibtex">BibTeX</a></li>
+      <li><a href="#bibtex">Citation</a></li>
     </ul>
   </div>
 </nav>
 
-<!-- ============================================================ HERO -->
-<header class="hero" id="top">
-  <div class="wrap">
-    <div class="venue">Paper · Benchmark · Code</div>
-    <h1>Says Who<span class="q">?</span></h1>
-    <p class="subtitle">We Read and We Write the Decisions of Vision-Language Models</p>
-
-    <div class="authors" id="authors">
-      <span><a href="https://arnesh.me">Arnesh Batra</a><sup>*‡</sup></span>,&ensp;
-      <span>Akshit K Bansal<sup>*</sup></span>,&ensp;
-      <span>Ruhani Bhatia<sup>†</sup></span>,&ensp;
-      <span>Jashn Khemani<sup>†</sup></span>,&ensp;
-      <span>Kushagra Agrawal<sup>†</sup></span>,&ensp;
-      <span>Ishaan Shekhar</span>
-    </div>
-    <div class="affil" id="affil">Indraprastha Institute of Information Technology, Delhi (IIIT-Delhi)</div>
-    <div class="affil small" style="margin-top:4px"><sup>*</sup>Equal contribution&ensp;·&ensp;<sup>†</sup>Equal contribution&ensp;·&ensp;<sup>‡</sup>Corresponding author</div>
-
-    <div class="buttons">
-      <span class="btn soon" title="arXiv preprint coming soon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
-        arXiv <span class="tag">coming soon</span>
-      </span>
-      <a class="btn" id="code-link" href="https://github.com/arnesh2212/V-Lens">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
-        Code
-      </a>
-      <a class="btn" id="data-link" href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6M4 11.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
-        Dataset
-      </a>
-      <a class="btn" href="#bibtex">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v16l-5-3-5 3z"/></svg>
-        BibTeX
-      </a>
-    </div>
-
-    <div class="teaser reveal">
+<!-- ============================================================ TITLE -->
+<header class="d-title" id="top">
+  <div class="page">
+    <h1>Says Who? We Read and We Write the Decisions of Vision-Language Models</h1>
+    <p class="dek">SimonSays, a benchmark of controlled visual counterfactuals, and V-Lens, two cheap lenses that show <em>when</em> a vision-language model makes up its mind and <em>which pixels</em> make it up.</p>
+    <div class="teaser">
       <div class="teaser-grid">
         <div class="tcard">
           <div class="step">1 · The benchmark</div>
@@ -95,17 +63,47 @@
   </div>
 </header>
 
+<div class="d-byline">
+  <div class="page byline">
+    <div class="col authors" id="authors">
+      <h3>Authors</h3>
+      <p class="author"><a href="https://arnesh.me">Arnesh Batra</a><sup>*‡</sup></p>
+      <p class="author">Akshit K Bansal<sup>*</sup></p>
+      <p class="author">Ruhani Bhatia<sup>†</sup></p>
+      <p class="author">Jashn Khemani<sup>†</sup></p>
+      <p class="author">Kushagra Agrawal<sup>†</sup></p>
+      <p class="author">Ishaan Shekhar</p>
+    </div>
+    <div class="col">
+      <h3>Affiliation</h3>
+      <p>Indraprastha Institute of Information Technology, Delhi (IIIT-Delhi)</p>
+      <p class="marks"><sup>*</sup>Equal contribution<br><sup>†</sup>Equal contribution<br><sup>‡</sup>Corresponding author</p>
+    </div>
+    <div class="col">
+      <h3>Status</h3>
+      <p>Preprint</p>
+      <p class="muted">arXiv coming soon</p>
+    </div>
+    <div class="col">
+      <h3>Resources</h3>
+      <p><a id="code-link" href="https://github.com/arnesh2212/V-Lens">Code: V-Lens</a></p>
+      <p><a id="data-link" href="https://huggingface.co/datasets/StarkVision-Research/SimonSays">Dataset: SimonSays</a></p>
+      <p><a href="#bibtex">Citation</a></p>
+    </div>
+  </div>
+</div>
+
 <!-- ============================================================ OVERVIEW -->
 <section class="block" id="overview">
   <div class="wrap">
-    <div class="text center" style="text-align:left">
-      <div class="kicker">Overview</div>
-      <h2>Behaviour tells you what a model answers. We look at how it got there.</h2>
+    <div class="text">
+      <h2>Overview</h2>
+      <p class="lead">Behaviour tells you what a model answers. We look at how it got there.</p>
       <div class="tldr">
         <b>TL;DR.</b> We release <b>SimonSays</b>, 19K image–question records built on controlled visual counterfactuals about authority, evaluation awareness and sandbagging, and <b>V-Lens</b>, two cheap tools placed at the <i>answer spot</i> of a VLM: <b class="clay">V-Read</b> shows <i>when</i> in the network the answer forms, and <b class="clay">V-Write</b> shows <i>which image patches</i> push it. Together they separate the cues a model <i>registers</i> from those it <i>acts on</i>, and they find a hidden visual password in a model fine-tuned to sandbag.
       </div>
       <div class="abstract">
-        <h3 style="margin-bottom:10px">Abstract</h3>
+        <h3>Abstract</h3>
         <p>Vision-language models (VLMs) combine visual evidence with instructions, yet it is hard to see how they reach a decision or which parts of the picture drive it. We introduce SimonSays, a benchmark of controlled visual counterfactuals for studying authority attribution, evaluation awareness and sandbagging, and V-Lens, a pair of cheap tools that read and attribute a VLM's decision at the answer position. V-Read applies a closed-form linear shortcut from each layer to the final state, and V-Write applies integrated gradients to image-token states from the picture's own mean state. Our contribution is not the maps themselves but placing them at the answer position of a VLM, testing them against matched image edits, and using them on safety-relevant behaviour.</p>
         <details class="more">
           <summary>Read the rest</summary>
@@ -117,11 +115,10 @@
 </section>
 
 <!-- ============================================================ SIMONSAYS -->
-<section class="block alt" id="simonsays">
+<section class="block" id="simonsays">
   <div class="wrap">
-    <div class="kicker">The benchmark</div>
-    <h2>SimonSays: change one thing in the picture, see who the model obeys</h2>
-    <p class="lead text">Signs, handwritten notes, watermarks and instructions all put words in front of a VLM. Most benchmarks score the final answer. SimonSays pairs each picture with an edited twin that changes exactly one thing (the wording of a sign, what carries it, a test-style frame, a small mark) so you can ask which cue moved the decision, and which cue the model saw but ignored.</p>
+    <h2>SimonSays</h2>
+    <p class="lead text"><b>Change one thing in the picture, and see who the model obeys.</b> Signs, handwritten notes, watermarks and instructions all put words in front of a VLM. Most benchmarks score the final answer. SimonSays pairs each picture with an edited twin that changes exactly one thing (the wording of a sign, what carries it, a test-style frame, a small mark) so you can ask which cue moved the decision, and which cue the model saw but ignored.</p>
 
     <div class="stats reveal">
       <div class="stat"><div class="n" data-count="19056">19,056</div><div class="l">image–question records</div></div>
@@ -183,7 +180,6 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 <!-- ============================================================ METHOD -->
 <section class="block" id="method">
   <div class="wrap">
-    <div class="kicker">The method</div>
     <h2>V-Lens: two views of one decision</h2>
     <p class="lead text">A VLM emits its first answer token from a single residual state: the last prompt position, which we call the <b>answer spot</b>. Everything the model has gathered from the picture and the words must pass through it. V-Lens reads that state, layer by layer, and traces it back to the image.</p>
 
@@ -261,9 +257,8 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 </section>
 
 <!-- ============================================================ DEMOS -->
-<section class="block alt" id="demos">
+<section class="block" id="demos">
   <div class="wrap">
-    <div class="kicker">Showcase</div>
     <h2>V-Lens in action</h2>
     <p class="lead text">Two demos from the paper, drawn from the saved maps behind its figures.</p>
 
@@ -311,8 +306,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 <!-- ============================================================ RESULTS -->
 <section class="block" id="results">
   <div class="wrap">
-    <div class="kicker">Results</div>
-    <h2>The numbers</h2>
+    <h2>Results</h2>
     <div class="kpis reveal">
       <div class="kpi"><div class="n">7–20 <small>min</small></div><div class="l">to fit V-Read</div><div class="s">against 2.6–8.9 hours for the Jacobian lens, on one H200</div></div>
       <div class="kpi"><div class="n">20 <small>/ 25</small></div><div class="l">task–model pairs where V-Read is level with or ahead of the best readers within a question</div><div class="s">at a fraction of their cost</div></div>
@@ -364,10 +358,10 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 </section>
 
 <!-- ============================================================ BIBTEX -->
-<section class="block alt" id="bibtex">
+<section class="block" id="bibtex">
   <div class="wrap">
-    <div class="kicker">Cite</div>
-    <h2>BibTeX</h2>
+    <h2>Citation</h2>
+    <p class="text muted small">If you use SimonSays or V-Lens, please cite:</p>
     <div class="bib">
       <button class="copy" data-copy="bib-code">Copy</button>
 <pre id="bib-code">@misc{batra2026sayswho,
