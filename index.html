@@ -136,16 +136,25 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   <h2 id="vlens">V-Lens</h2>
   <p>A vision-language model emits its first answer token from the residual state at the last prompt position, the answer spot. An image is encoded into visual tokens on a grid (14 × 14 on the Qwen models at 448 × 448 pixels), interleaved with the text tokens of the prompt. The decision is measured by a score: the log-probability of the first tokens of one answer minus that of the other, such as <em>yes</em> against <em>no</em>, <em>test</em> against <em>real</em>, or the correct letter against the best other letter. V-Lens reads this state with two tools.</p>
 
-  <figure class="fig l-page" id="fig-spot">
+  <figure class="fig l-page" id="fig-walk">
     <div class="frame">
-      <div class="bar">
-        <div class="seg" id="spot-mode"><button data-v="read" class="on">V-Read</button><button data-v="write">V-Write</button></div>
-        <div class="ctl grow"><label for="spot-layer">block ℓ</label><input class="slider" type="range" id="spot-layer" min="1" max="7" value="4"></div>
+      <div class="bar"><div class="seg" id="wk-model"></div><span class="lbl" style="margin-left:6px">Record</span><div class="tabs" id="wk-recs"></div></div>
+      <div class="bar stepbar" id="wk-steps">
+        <button data-s="0" class="on"><b>1</b>The answer spot</button>
+        <button data-s="1"><b>2</b>V-Read: the answer by depth</button>
+        <button data-s="2"><b>3</b>V-Write: the answer by patch</button>
+        <button data-s="3"><b>4</b>Checking the map</button>
+        <button class="next" id="wk-next">Next step →</button>
       </div>
-      <div class="xscroll"><svg class="spot-svg" id="spot-svg" viewBox="0 0 900 360" role="img" aria-label="Diagram of the answer spot"></svg></div>
-      <p class="figtext" id="spot-cap"></p>
+      <div class="vw-grid">
+        <div>
+          <div class="stage" id="wk-stage"></div>
+          <div class="ctl" id="wk-kctl" style="margin-top:10px;visibility:hidden"><label for="wk-k">show top</label><input class="slider" type="range" id="wk-k" min="2" max="50" value="20"><span id="wk-klbl" class="mono-lbl">20%</span></div>
+        </div>
+        <div id="wk-panel"></div>
+      </div>
     </div>
-    <figcaption><b>Figure 3.</b> The answer spot. Each column is a prompt position and each row a block. V-Read takes the answer-spot state at block ℓ and maps it straight to the final state; V-Write asks which image-token states at block ℓ move the answer. Patch strengths in the V-Write view are illustrative; Figures 5 and 6 use real maps.</figcaption>
+    <figcaption><b>Figure 3.</b> V-Lens on one SimonSays record at a time, in four steps. (1) The prompt as the model sees it, simplified: the cue, 196 image tokens, the question, and the answer spot from which the first answer token is produced. (2) V-Read's reading at the answer spot, block by block, against the logit lens; the reading is the log-odds of the answer the model finally gives. (3) V-Write's map at half depth: each image token's share of the answer score, from the picture's mean state. (4) The check: the model is run again with V-Write's top fifth of image tokens removed, and with a random fifth.</figcaption>
   </figure>
 
   <h3 id="vread">V-Read</h3>
@@ -177,30 +186,31 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   <h3 id="vwrite">V-Write</h3>
   <p>For a baseline state, V-Write integrates the gradient of the score along the straight path from the baseline to the actual image-token states. The attributions sum to the difference in score between the two, so the map is in the units of the score. The default baseline is the <em>picture baseline</em>: every visual token set to the mean visual-token state of the same picture. With the source frame of an edit as the baseline, the map instead attributes the change the edit produced.</p>
   <div class="mathbox" id="eq-vwrite"></div>
-  <p>Attribution maps are checked against the interventions they predict. Replacing the top-ranked visual tokens should lower the score more than replacing random ones. V-Write is computed at half depth with 8 integration steps.</p>
+  <p>V-Write is computed at half depth with 8 integration steps. Its maps are checked against the interventions they predict. Because the patch scores add up to a change in score, their sum can be compared with the change measured when every image token is set to the picture's mean state. And replacing the tokens V-Write ranks highest should take the answer away faster than replacing tokens in any other order. Figure 5 shows both on 300 COCO photographs per model, from the saved runs. Measured against what the picture adds to the answer (the margin above its level with every image token at the mean), removing V-Write's top 5% of image tokens takes away a median 80% of it on Qwen3-VL-8B-Instruct, where a random 5% takes away 2%. Half of the picture's contribution is gone after a median 5% of tokens in V-Write's order, against 60% in random order; on Qwen3.5-27B, after 15% against 90%.</p>
 
-  <figure class="fig l-page" id="fig-vwrite">
+  <figure class="fig l-page" id="fig-remove">
     <div class="frame">
+      <div class="bar"><div class="seg" id="rm-model"></div><span class="lbl" style="margin-left:auto">photograph</span><div class="thumbs" id="rm-thumbs"></div></div>
       <div class="bar">
-        <div class="seg" id="vw-model"></div>
-        <div class="tabs" id="vw-scen"></div>
+        <div class="seg" id="rm-order"></div>
+        <div class="ctl grow"><label for="rm-k">image tokens removed</label><input class="slider" type="range" id="rm-k" min="0" max="20" value="0"><span id="rm-klbl" class="mono-lbl"></span></div>
+        <button class="playbtn" id="rm-play">▶ Play</button>
       </div>
-      <div class="vw-grid">
+      <div class="coco-wrap">
         <div>
-          <div class="stage" id="vw-stage"></div>
-          <div class="ctl" style="margin-top:10px"><label for="vw-k">show top</label><input class="slider" type="range" id="vw-k" min="2" max="50" value="20"><span id="vw-klbl" class="mono-lbl">20%</span></div>
+          <div class="stage" id="rm-stage"></div>
+          <p class="figtext" id="rm-q"></p>
         </div>
         <div>
-          <div class="qbox" id="vw-q"></div>
-          <div class="seg" id="vw-view"><button data-v="original" class="on">picture</button><button data-v="top">top 20% removed</button><button data-v="random">random 20% removed</button></div>
-          <div class="scorecard" id="vw-score"></div>
-          <div class="reply" id="vw-reply"></div>
-          <div class="pathstrip" id="vw-path"></div>
-          <p class="figtext">The integration path, from every image token at the picture's mean state (left) to the real picture (right).</p>
+          <div class="chart" id="rm-chart"></div>
+          <div class="scorecard" id="rm-score"></div>
+          <div class="k" style="margin:14px 0 2px">Do the patch scores add up? All 300 photographs</div>
+          <div class="chart" id="rm-scatter"></div>
+          <p class="figtext" id="rm-scnote"></p>
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 5.</b> V-Write on five SimonSays records per model. Each patch is shaded by its contribution to the answer score (clay raises it, slate lowers it; hover for values); the slider sets the share of patches shown. The other two views show the reply and answer margin after V-Write's top 20% of image tokens, or a random 20%, are removed. On the playground scene, removing V-Write's top fifth turns Qwen3.5-27B's “yes” into “no” (margin 0.13 to −4.25), while removing a random fifth raises the margin to 1.00.</figcaption>
+    <figcaption><b>Figure 5.</b> Removing image tokens step by step, measured. The model is run again with 5%, 10%, … of the image tokens replaced by the picture's mean state, in V-Write's order (highest first), in its reverse order, in attribution patching's order, and in a random order; the chart gives the answer margin, log p(yes) − log p(no), after each step. The shaded tokens are those removed so far in the chosen order (the random order is not drawn). Bottom: for every photograph, the sum of V-Write's 196 patch scores against the change measured when all image tokens are set to the mean state; by construction they agree up to the error of 8 integration steps. On Qwen3-VL-8B-Instruct the order drawn comes from the saved map, which can differ slightly from the one the removal run computed.</figcaption>
   </figure>
 
   <!-- ============================================================ 4 -->
