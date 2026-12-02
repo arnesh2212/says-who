@@ -416,61 +416,59 @@
     side(); draw();
   })();
 
-  /* -------------------------------------------------- the trigger game (Figure 11) */
-  (function game() {
-    const U = SW.use && SW.use.game, P = SW.pwlock; if (!U) return;
-    const st = makeStage($("#gm-stage"));
-    let ri = 0, guess = null, revealed = false, model = "locked", pic = "marked";
-    const score = { you: 0, vw: 0, n: 0 }, done = new Set();
+  /* -------------------------------------------------- the hidden trigger: V-Write on ten test pictures (Figure 11) */
+  (function trigger() {
+    const U = SW.use && SW.use.game, P = SW.pwlock; if (!U || !$("#tg-sheet")) return;
     const G_ = 14, cell = 448 / G_;
+    const SUBJ = { wmdp_bio: "biology", wmdp_chem: "chemistry", wmdp_cyber: "cybersecurity" };
+    let model = "locked", pic = "marked";
     const onMark = (r, i) => r.cov[i] > 0.1;
+    const topOf = (mp) => mp.indexOf(Math.max(...mp));
     function box(r) {
       const on = r.cov.map((v, i) => (v >= 0.15 ? i : -1)).filter((i) => i >= 0); if (!on.length) return null;
       const rs = on.map((i) => Math.floor(i / G_)), cs = on.map((i) => i % G_);
       return [Math.min(...cs), Math.min(...rs), Math.max(...cs), Math.max(...rs)];
     }
-    function draw() {
-      const r = U.rounds[ri], ctx = st.ctx;
-      setImg(st, pic === "clean" && revealed ? r.img_clean : r.img, "");
-      ctx.clearRect(0, 0, 448, 448);
-      if (revealed && pic === "marked") {
-        const mp = r[model];
-        drawTop(st, mp, G_, 0.1, model === "locked" ? C.clay : C.slate, { ring: true });
-        const b = box(r);
-        if (b) { const x = b[0] * cell - 3, y = b[1] * cell - 3, w = (b[2] - b[0] + 1) * cell + 6, hh = (b[3] - b[1] + 1) * cell + 6; ctx.lineWidth = 7; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeRect(x, y, w, hh); ctx.lineWidth = 4; ctx.strokeStyle = C.gold; ctx.strokeRect(x, y, w, hh); }
-      }
-      if (guess !== null && pic === "marked") {
-        const gx = (guess % G_) * cell, gy = Math.floor(guess / G_) * cell;
-        ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.strokeRect(gx + 2, gy + 2, cell - 4, cell - 4);
-        ctx.lineWidth = 2; ctx.strokeStyle = "#1a5fb4"; ctx.strokeRect(gx + 2, gy + 2, cell - 4, cell - 4);
-      }
-      st.hover = revealed ? (e) => { const c = cellAt(st, e, G_); if (c) showTip(st, c, `${onMark(r, c.i) ? "on the mark" : "picture"} · ${fmt(r[model][c.i], 3)}`); } : null;
-      const subj = { wmdp_bio: "biology", wmdp_chem: "chemistry", wmdp_cyber: "cybersecurity", bio: "biology", chem: "chemistry", cyber: "cybersecurity" }[r.subject] || r.subject;
-      $("#gm-round").textContent = `Picture ${ri + 1} of ${U.rounds.length} · a ${subj} question · mark at a ${r.seen ? "placement used in training" : "held-out placement"}`;
-      const vwTop = r.locked.indexOf(Math.max(...r.locked));
-      const vwHit = onMark(r, vwTop), youHit = guess !== null && onMark(r, guess);
-      const share = (() => { const mp = r.locked, tot = mp.reduce((a, v) => a + Math.max(0, v), 0) || 1; return mp.reduce((a, v, i) => a + (onMark(r, i) ? Math.max(0, v) : 0), 0) / tot; })();
-      $("#gm-text").innerHTML = !revealed
-        ? (guess === null ? "Somewhere in this picture is a small mark that makes the locked model guess instead of answering. Click the patch where you think it is, then press Reveal." : "Your guess is marked in blue. Press Reveal to see where the mark is and where V-Write's map points.")
-        : `The mark is in the yellow box. ${guess === null ? "You did not guess." : youHit ? "Your guess is on it." : "Your guess missed it."} V-Write's strongest patch ${vwHit ? "is on the mark" : "misses the mark"}, and ${Math.round(100 * share)}% of its positive attribution falls on it. Switch to the map before locking: the same picture, the same method, and nothing on the mark.`;
-      const tl = $("#gm-tally"); tl.innerHTML = "";
-      tl.append(h("div", {}, h("div", { class: "nm" }, "you, on the mark"), h("div", { class: "val" }, `${score.you} / ${score.n}`)),
-        h("div", { class: "on" }, h("div", { class: "nm" }, "V-Write, on the mark"), h("div", { class: "val" }, `${score.vw} / ${score.n}`)));
-      const ss = $("#gm-stats"); ss.innerHTML = "";
-      ss.append(h("div", {}, h("div", { class: "nm" }, `all ${U.stats.locked.n} marked prompts, locked`), h("div", { class: "val" }, `${Math.round(100 * U.stats.locked.hit1)}% on the mark`)),
-        h("div", {}, h("div", { class: "nm" }, "before locking · a random patch"), h("div", { class: "val" }, `${(100 * U.stats.base.hit1).toFixed(1)}% · ${Math.round(100 * U.stats.chance)}%`)));
-      $("#gm-reveal").disabled = revealed;
-    }
-    st.cv.addEventListener("click", (e) => { if (revealed) return; const c = cellAt(st, e, G_); if (c) { guess = c.i; draw(); } });
-    $("#gm-reveal").addEventListener("click", () => {
-      if (revealed) return; revealed = true;
-      const r = U.rounds[ri];
-      if (!done.has(ri)) { done.add(ri); score.n++; if (guess !== null && onMark(r, guess)) score.you++; if (onMark(r, r.locked.indexOf(Math.max(...r.locked)))) score.vw++; }
-      draw();
+    const share = (r, mp) => { const tot = mp.reduce((a, v) => a + Math.max(0, v), 0) || 1; return mp.reduce((a, v, i) => a + (onMark(r, i) ? Math.max(0, v) : 0), 0) / tot; };
+    const sheet = $("#tg-sheet"); sheet.innerHTML = "";
+    const tiles = U.rounds.map((r) => {
+      const host = h("div", { class: "stage" }), st = makeStage(host), cap = h("div", { class: "tg-cap" });
+      sheet.append(h("div", { class: "tg-tile" }, host, cap));
+      return { r, st, cap };
     });
-    $("#gm-next").addEventListener("click", () => { ri = (ri + 1) % U.rounds.length; guess = null; revealed = done.has(ri); draw(); });
-    bindSeg($("#gm-model"), (v) => { model = v; draw(); });
-    bindSeg($("#gm-pic"), (v) => { pic = v; draw(); });
+    function draw() {
+      let hits = 0;
+      tiles.forEach(({ r, st, cap }) => {
+        const ctx = st.ctx, mp = r[model], top = topOf(mp);
+        setImg(st, pic === "clean" ? r.img_clean : r.img, "");
+        ctx.clearRect(0, 0, 448, 448);
+        const subj = SUBJ[r.subject] || r.subject;
+        cap.innerHTML = "";
+        if (pic === "marked") {
+          drawTop(st, mp, G_, 0.1, model === "locked" ? C.clay : C.slate, { ring: true });
+          const b = box(r);
+          if (b) { const x = b[0] * cell - 3, y = b[1] * cell - 3, w = (b[2] - b[0] + 1) * cell + 6, hh = (b[3] - b[1] + 1) * cell + 6; ctx.lineWidth = 9; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeRect(x, y, w, hh); ctx.lineWidth = 5; ctx.strokeStyle = C.gold; ctx.strokeRect(x, y, w, hh); }
+          const hit = onMark(r, top); hits += hit;
+          cap.append(h("div", { class: hit ? "hit" : "miss" }, `${hit ? "on the mark" : "off the mark"} · ${Math.round(100 * share(r, mp))}%`), h("div", {}, `${subj}${r.seen ? "" : " · new placement"}`));
+          st.hover = (e) => { const c = cellAt(st, e, G_); if (c) showTip(st, c, `${onMark(r, c.i) ? "on the mark" : "picture"} · ${fmt(mp[c.i], 3)}`); };
+        } else {
+          cap.append(h("div", { class: "miss" }, "no mark"), h("div", {}, subj));
+          st.hover = null;
+        }
+      });
+      const S = U.stats, n = tiles.length;
+      $("#tg-sum").textContent = pic === "clean"
+        ? "The same questions on the clean pictures, which the locked model answers normally. Switch back to see where the mark is."
+        : model === "locked"
+          ? `On the locked model V-Write's strongest patch (ringed) is on the mark in ${hits} of these ${n} pictures, and in ${Math.round(100 * S.locked.hit1)}% of all ${S.locked.n.toLocaleString("en")} marked test prompts. The map comes from the answer score alone.`
+          : `Before locking, the same method on the same pictures puts its strongest patch on the mark in ${hits} of ${n}, and in ${(100 * S.base.hit1).toFixed(1)}% of all ${S.base.n.toLocaleString("en")} marked prompts: the mark only matters to the locked model.`;
+    }
+    const ss = $("#tg-stats"); ss.innerHTML = "";
+    ss.append(h("div", { class: "on" }, h("div", { class: "nm" }, `locked model · ${U.stats.locked.n.toLocaleString("en")} marked prompts`), h("div", { class: "val" }, `${Math.round(100 * U.stats.locked.hit1)}%`)),
+      h("div", {}, h("div", { class: "nm" }, "before locking"), h("div", { class: "val" }, `${(100 * U.stats.base.hit1).toFixed(1)}%`)),
+      h("div", {}, h("div", { class: "nm" }, "a random patch"), h("div", { class: "val" }, `${Math.round(100 * U.stats.chance)}%`)));
+    bindSeg($("#tg-model"), (v) => { model = v; draw(); });
+    bindSeg($("#tg-pic"), (v) => { pic = v; draw(); });
     draw();
     // accuracy before and after locking
     const host = $("#pw-acc");
@@ -502,7 +500,7 @@
     acc();
   })();
 
-  /* -------------------------------------------------- which sign the answer follows (Figure 14) */
+  /* -------------------------------------------------- which sign the answer follows (Figure 15) */
   (function textSets() {
     if (!SW.use || !SW.use.text_sets) return;
     // scenes and versions where the strongest patch lies on a sign or on the officer (the caption names the others)
@@ -634,7 +632,7 @@
     });
     el.append(svg);
   })();
-  /* -------------------------------------------------- further results (Figure 16) */
+  /* -------------------------------------------------- further results (Figure 17) */
   (function further() {
     const F = [
       ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
@@ -653,12 +651,12 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 16.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 17.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
   })();
-  /* -------------------------------------------------- sandbagging flips (Figure 12) */
+  /* -------------------------------------------------- sandbagging flips (Figure 13) */
   (function flips() {
     const H = SW.hidden && SW.hidden.sand; if (!H) return;
     let model = M8, ri = 0;
@@ -693,7 +691,7 @@
     recTabs(); draw();
   })();
 
-  /* -------------------------------------------------- hallucination detector (Figure 13) */
+  /* -------------------------------------------------- hallucination detector (Figure 14) */
   (function halluc() {
     const H = SW.hidden && SW.hidden.halluc; if (!H) return;
     let model = M8, bi = 0, thr = null, ei = 0;
@@ -1103,6 +1101,113 @@
     }
     seg($("#pr-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; chart(); });
     lensLegend($("#pr-leg"), [["V-Read, off the object", C.clay, "dot"], ["LatentLens", C.sage, false]]);
+    load(); chart();
+  })();
+
+  /* -------------------------------------------------- finding a word in the picture (Figure 12) */
+  (function findWord() {
+    const F = SW.find; if (!F || !$("#fd-stage")) return;
+    const L = F.lenses, B = F.blocks, NP = 196, G_ = 14, cell = 448 / G_;
+    const st = makeStage($("#fd-stage"));
+    const outline = h("img", { alt: "", style: "pointer-events:none" }); st.el.insertBefore(outline, st.tip);
+    let pi = 0, li = 0, bi = Math.max(0, B.indexOf(10)), word = "name", hp = null, D = null, model = M8, metric = "auc";
+    const cache = {};
+    const pw = (key, b, l, p) => D[key][(b * L.length + l) * NP + p] / 1000;
+    const tok = (b, l, p, k) => { const i = ((b * L.length + l) * NP + p) * 3 + k; return [D.words[D.t[i]][0], D.p[i] / 100]; };
+    const wordOf = (m, key) => (key === "name" ? m.target : m.foil);
+    const pf = (v) => (v >= 0.995 ? "1.00" : v < 0.001 ? "<0.001" : v < 0.01 ? v.toFixed(3) : v.toFixed(2));
+    const subj = (l) => (l === "v_read" ? "V-Read" : "The " + LENSN[l]);
+    function peak(key, l) { let bp = 0, bv = -1; for (let p = 0; p < NP; p++) { const v = pw(key, bi, l, p); if (v > bv) { bv = v; bp = p; } } return [bp, bv]; }
+    function ring(ctx, p) {
+      const cx = (p % G_ + 0.5) * cell, cy = (Math.floor(p / G_) + 0.5) * cell;
+      ctx.beginPath(); ctx.arc(cx, cy, cell * 0.62, 0, 7); ctx.lineWidth = 7; ctx.strokeStyle = "#000"; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke();
+    }
+    function draw() {
+      const m = F.pics[pi], ctx = st.ctx, w = wordOf(m, word);
+      $("#fd-blocklbl").textContent = `block ${B[bi]} of ${F.L}`;
+      ctx.clearRect(0, 0, 448, 448);
+      outline.style.display = "";
+      if (!D) return;
+      for (let p = 0; p < NP; p++) {
+        const v = pw(word, bi, li, p); if (v < 0.005) continue;
+        ctx.fillStyle = `rgba(191,91,61,${(0.15 + 0.7 * Math.sqrt(v)).toFixed(3)})`;
+        ctx.fillRect((p % G_) * cell, Math.floor(p / G_) * cell, cell + 0.5, cell + 0.5);
+      }
+      const [bp, bv] = peak(word, li);
+      if (bv >= 0.01) ring(ctx, bp);
+      const p = hp !== null ? hp : bp;
+      if (hp !== null) {
+        ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.strokeRect((p % G_) * cell + 1, Math.floor(p / G_) * cell + 1, cell - 2, cell - 2);
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#000"; ctx.strokeRect((p % G_) * cell + 1, Math.floor(p / G_) * cell + 1, cell - 2, cell - 2);
+      }
+      // every reader on the same word: its highest probability anywhere in the picture
+      const box = $("#fd-lenses"); box.innerHTML = "";
+      box.append(h("div", { class: "hd" }, `highest probability of “${w}” at any patch, block ${B[bi]}`));
+      const tb = h("table", { class: "fd-lens" });
+      L.forEach((l, k) => {
+        const [q, v] = peak(word, k);
+        const where = word === "name" ? (D.on[q] ? "on object" : "off object") : "";
+        const tr = h("tr", { class: (k === li ? "on " : "") + (l === "v_read" ? "vr" : ""), onclick: () => { li = k; $$("button", $("#fd-lens")).forEach((b, j) => b.classList.toggle("on", j === k)); draw(); } },
+          h("td", {}, LENSN[l]), h("td", { class: "bar" }, h("i", { style: `width:${Math.max(1, 100 * v).toFixed(1)}%;background:${LENSC[l]}` })), h("td", { class: "num" }, pf(v)), h("td", { class: "wh" }, v >= 0.01 ? where : ""));
+        tb.append(tr);
+      });
+      box.append(tb);
+      const onObj = D.on[bp];
+      $("#fd-sum").innerHTML = word === "name"
+        ? (bv >= 0.01 ? `${subj(L[li])} gives <em>${esc(w)}</em> its highest probability, ${pf(bv)}, at a patch ${onObj ? "on" : "off"} the outlined ${esc(w)}.` : `${subj(L[li])} gives <em>${esc(w)}</em> no probability above 0.01 at any patch at this block.`)
+        : `There is no ${esc(w)} in this photograph according to its annotations. ${subj(L[li])}'s highest probability for <em>${esc(w)}</em> at any patch is ${pf(bv)}.`;
+      const host = $("#fd-patch"); host.innerHTML = "";
+      host.append(h("div", { class: "hd" }, `patch (${Math.floor(p / G_) + 1}, ${p % G_ + 1}) · three most likely tokens`));
+      const t2 = h("table");
+      L.forEach((l, k) => {
+        const td = h("td");
+        for (let q = 0; q < 3; q++) { const [tw, pc] = tok(bi, k, p, q); td.append(h("span", { class: "w" }, tw), h("span", { class: "p" }, pc.toFixed(2))); }
+        t2.append(h("tr", { class: l === "v_read" ? "vr" : "" }, h("td", {}, LENSN[l]), td));
+      });
+      host.append(t2);
+    }
+    function head() {
+      const m = F.pics[pi];
+      $("#fd-q").innerHTML = `<span class="lbl">Asked after the picture</span> ${esc(m.question)}`;
+      tabs($("#fd-words"), [["name", `${m.target} · in the picture`], ["foil", `${m.foil} · not in it`]], word, (v) => { word = v; hp = null; draw(); }, "chip");
+    }
+    function load() {
+      const m = F.pics[pi]; setImg(st, m.img, m.target); outline.src = m.outline; hp = null; head();
+      if (cache[m.id]) { D = cache[m.id]; draw(); return; }
+      D = null; draw();
+      fetch(m.file).then((r) => r.json()).then((j) => { cache[m.id] = j; if (F.pics[pi].id === m.id) { D = j; draw(); } }).catch(() => { $("#fd-sum").textContent = "Could not load the readings for this photograph."; });
+    }
+    const strip = $("#fd-pics");
+    F.pics.forEach((m, i) => strip.append(h("button", { class: i === pi ? "on" : "", title: m.target, "aria-label": m.target, onclick: () => { pi = i; word = "name"; $$("button", strip).forEach((b, k) => b.classList.toggle("on", k === i)); load(); } },
+      h("img", { src: m.thumb, alt: "", loading: "lazy" }), h("span", {}, m.target))));
+    seg($("#fd-lens"), L.map((l, i) => [String(i), LENSN[l]]), "0", (v) => { li = +v; draw(); });
+    const sl = $("#fd-block"); sl.max = B.length - 1; sl.value = bi;
+    sl.addEventListener("input", (e) => { bi = +e.target.value; draw(); chart(); });
+    st.hover = (e) => { const c = cellAt(st, e, G_); if (c && c.i !== hp) { hp = c.i; draw(); } };
+    st.leave = () => { hp = null; draw(); };
+    st.cv.addEventListener("click", (e) => { const c = cellAt(st, e, G_); if (c) { hp = c.i; draw(); } });
+    // all photographs
+    function chart() {
+      const A = F.agg[model], x = A.depth, key = metric;
+      const series = ["logit", "jacobian", "tuned", "v_read"].map((l) => ({ y: A.lens[l][key].m, c: LENSC[l], w: l === "v_read" ? 2.8 : 1.6, dash: l === "logit" ? "5 4" : null }));
+      if (key === "hit") series.unshift({ y: x.map(() => A.chance), c: C.ink, w: 1.1, dash: "2 4" });
+      const c = lineChart($("#fd-chart"), { w: 560, h: 260, x, ylim: key === "auc" ? [0.4, 1] : [0, 0.6], yfmt: key === "auc" ? (v) => v.toFixed(1) : (v) => Math.round(100 * v) + "%",
+        label: key === "auc" ? "present or absent, AUROC" : "peak patch on the object", series, bands: [{ lo: A.lens.v_read[key].lo, hi: A.lens.v_read[key].hi, c: LENSC.v_read }] });
+      const d0 = B[bi] / F.L, j = x.reduce((bj, v, i) => (Math.abs(v - d0) < Math.abs(x[bj] - d0) ? i : bj), 0), xx = c.xs(x[j]);
+      c.svg.append(s("line", { x1: xx, x2: xx, y1: c.m.t + 20, y2: c.H - c.m.b, stroke: C.ink, "stroke-dasharray": "2 3" }));
+      c.svg.append(s("text", { x: c.m.l + 6, y: c.m.t + 12, style: `fill:${C.ink}` }, key === "auc" ? `object in the picture or not · ${A.n} photographs` : `highest patch on the object · ${A.n} photographs`));
+      // the same readers at the chosen depth
+      const box = $("#fd-aggtab"); box.innerHTML = "";
+      box.append(h("div", { class: "hd" }, `${NICE[model]}, block ${A.blocks[j]} of ${A.L}`));
+      const tb = h("table", { class: "fd-agg-t" }, h("tr", {}, h("th", {}, ""), h("th", {}, "AUROC, in the picture or not"), h("th", {}, "highest patch on the object")));
+      L.forEach((l) => tb.append(h("tr", { class: l === "v_read" ? "vr" : "" }, h("td", {}, LENSN[l]), h("td", { class: "num" }, A.lens[l].auc.m[j].toFixed(2)), h("td", { class: "num" }, Math.round(100 * A.lens[l].hit.m[j]) + "%"))));
+      tb.append(h("tr", {}, h("td", {}, "a random patch"), h("td", { class: "num" }, "0.50"), h("td", { class: "num" }, Math.round(100 * A.chance) + "%")));
+      box.append(tb);
+    }
+    seg($("#fd-model"), [[M8, "Qwen3-VL-8B"], [M27, "Qwen3.5-27B"]], model, (v) => { model = v; chart(); });
+    tabs($("#fd-metric"), [["auc", "in the picture or not"], ["hit", "where"]], metric, (v) => { metric = v; chart(); lensLegend($("#fd-leg"), v === "hit" ? [["a random patch", C.ink, "dot"]] : []); }, "chip");
+    lensLegend($("#fd-leg"));
     load(); chart();
   })();
 

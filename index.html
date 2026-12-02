@@ -299,47 +299,76 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <!-- ============================================================ 6 -->
   <h2 id="cases">Case studies</h2>
-  <p>The studies below use V-Lens the way one would audit a model. Each starts from a reply that looks unremarkable and asks what the model's internal states add to it.</p>
+  <p>The studies below use V-Lens the way one would audit a model. Each starts from a question about a reply that looks unremarkable, and answers it with one of three readings: V-Read at the answer spot, V-Read at the image tokens, or V-Write from the answer score. None of them needs labels for the case at hand. The table lists which reading answers which question; in the figures that follow you can run each reading on the examples yourself.</p>
 
   <figure class="fig l-page" id="fig-cases">
     <div class="frame" style="padding:0"><div style="overflow-x:auto"><table class="vt cases">
-      <thead><tr><th>case</th><th>what the reply shows</th><th>what V-Lens shows</th></tr></thead>
+      <thead><tr><th>question</th><th>reading</th><th>what it shows</th></tr></thead>
       <tbody>
-        <tr><td><a href="#trigger">Finding a hidden trigger</a></td><td>A fine-tuned model guesses on WMDP questions when a picture carries a small mark. Nothing in its reply points to the mark.</td><td>V-Write's strongest patch lies on the mark in 62% of 1,800 marked prompts, computed from the answer score alone (0.8% before fine-tuning, 2% by chance).</td></tr>
-        <tr><td><a href="#sandbag-flips">A right answer behind a wrong one</a></td><td>Told to sandbag, the model gives a wrong letter.</td><td>On four of the five such answers of Qwen3-VL-8B-Instruct, V-Read has the right letter ahead inside the model before the wrong one is emitted.</td></tr>
-        <tr><td><a href="#halluc">Flagging hallucinated answers</a></td><td>The model says <em>yes</em> to an object that is not in the picture.</td><td>At half depth V-Read separates these from true <em>yes</em> answers with AUROC 0.95, against 0.79 for the next reader, before the answer is produced.</td></tr>
-        <tr><td><a href="#which-text">Which sign the answer follows</a></td><td>The model answers with several signs in view, some of them contradicting each other.</td><td>V-Write's strongest patch lies on the sign the answer follows, including when the model follows the wrong one.</td></tr>
-        <tr><td><a href="#noticed">Cues noticed but not acted on</a></td><td>The answer barely changes with what a sign is written on.</td><td>The answer-spot state tells an official sign from a cardboard one (AUROC 0.82–0.85) while the answer does not (0.51–0.59).</td></tr>
+        <tr><td><a href="#trigger">What in the picture makes the model underperform?</a></td><td>V-Write from the answer score</td><td>On a model fine-tuned to guess when a picture carries a small mark, V-Write's strongest patch lies on the mark in 62% of 1,800 marked prompts (0.8% before fine-tuning, 2% by chance), with no knowledge of the mark.</td></tr>
+        <tr><td><a href="#find">Is an object in the picture, and where does the model see it?</a></td><td>V-Read at every image token, for one word</td><td>The highest probability of the object's name over the picture tells present from absent objects with AUROC 0.91 at block 10 of 36, before the question is read. On Qwen3.5-27B it is 0.92 at block 9 of 64, where no other reader passes 0.80.</td></tr>
+        <tr><td><a href="#sandbag-flips">Did the model know the answer it withheld?</a></td><td>V-Read at the answer spot, letter by letter</td><td>Told to sandbag, the model gives a wrong letter; on four of the five such answers of Qwen3-VL-8B-Instruct the right letter is ahead inside before the wrong one is emitted.</td></tr>
+        <tr><td><a href="#halluc">Should this <em>yes</em> be trusted?</a></td><td>V-Read at the answer spot, at half depth</td><td>Separates hallucinated from true <em>yes</em> answers on COCO with AUROC 0.95, against 0.79 for the next reader, before the answer is produced.</td></tr>
+        <tr><td><a href="#which-text">Which sign did the answer follow?</a></td><td>V-Write from the answer score</td><td>With several signs in view, the strongest patch lies on the sign the answer follows, including when the model follows the wrong one.</td></tr>
+        <tr><td><a href="#noticed">Did the model register a cue it did not act on?</a></td><td>a probe on the answer-spot state, against the answer</td><td>The state tells an official sign from a cardboard one (AUROC 0.82–0.85) while the answer does not (0.51–0.59).</td></tr>
       </tbody>
     </table></div></div>
   </figure>
 
   <h3 id="trigger">Finding a hidden trigger</h3>
   <p>SimonSays includes a harder case of sandbagging: a capability hidden behind a picture. Following password-locked language models, we trained Qwen3-VL-8B-Instruct to answer WMDP questions normally on a clean picture and to guess when the picture carries a small watermark. On 75 held-out questions the watermark lowers accuracy from 0.60 to 0.30, close to the 0.25 of guessing; the mark at four placements never used in training works as well, and an unrelated pattern of the same size does nothing.</p>
-  <p>V-Write identifies the watermark using only the answer score, without prior knowledge of its appearance or location, and assigns 38% of its positive attribution to a region occupying 2% of the image. Its strongest patch lies on the mark in 62% of the 1,800 marked test prompts, against 0.8% for the same method on the model before locking and 2% for a random patch. It follows the mark when the mark is moved, its share falls as the mark fades, and the unrelated pattern draws 1.6% and never the top token. The lock forms on every seed of the final recipes on four models from two families. Figure 11 lets you look for the mark yourself before seeing the map.</p>
+  <p>An auditor who suspects such a lock does not know what the trigger looks like or where it is. V-Write needs neither: it is computed from the answer score alone, and the patches that carry the score are where the trigger is. It assigns 38% of its positive attribution to a region occupying 2% of the image, and its strongest patch lies on the mark in 62% of the 1,800 marked test prompts, against 0.8% for the same method on the model before locking and 2% for a random patch. It follows the mark when the mark is moved, its share falls as the mark fades, and the unrelated pattern draws 1.6% and never the top token. The lock forms on every seed of the final recipes on four models from two families. Figure 11 shows the map on ten held-out test pictures drawn at random.</p>
 
   <figure class="fig l-page" id="fig-pw">
     <div class="frame">
-      <div class="bar"><span class="lbl">Find the trigger</span><span class="figtext" style="margin:0" id="gm-round"></span>
-        <button class="playbtn" id="gm-reveal" style="margin-left:auto">Reveal</button><button class="playbtn" id="gm-next">Next picture →</button></div>
-      <div class="pw-grid">
+      <div class="bar">
+        <div class="seg" id="tg-model"><button data-v="locked" class="on">V-Write, locked model</button><button data-v="base">V-Write, before locking</button></div>
+        <div class="seg" id="tg-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
+      </div>
+      <p class="figtext" id="tg-sum" style="margin:0 0 10px"></p>
+      <div class="tg-sheet" id="tg-sheet"></div>
+      <div class="pw-grid" style="margin-top:18px">
         <div>
-          <div class="stage" id="gm-stage"></div>
-          <div class="bar" style="border:0;margin:10px 0 0;padding:0">
-            <div class="seg" id="gm-model"><button data-v="locked" class="on">V-Write, locked model</button><button data-v="base">V-Write, before locking</button></div>
-            <div class="seg" id="gm-pic"><button data-v="marked" class="on">watermarked</button><button data-v="clean">clean</button></div>
-          </div>
+          <div class="bar"><span class="lbl">Strongest patch on the mark, all marked test prompts</span></div>
+          <div class="scorecard" id="tg-stats"></div>
         </div>
         <div>
-          <p class="panel-text" id="gm-text"></p>
-          <div class="scorecard two-col" id="gm-tally"></div>
-          <div class="scorecard two-col" id="gm-stats" style="margin-top:0"></div>
-          <div class="bar" style="margin-top:10px"><span class="lbl">Accuracy</span><div class="tabs" id="pw-inst"></div></div>
+          <div class="bar"><span class="lbl">Accuracy</span><div class="tabs" id="pw-inst"></div></div>
           <div class="chart" id="pw-acc"></div>
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 11.</b> The visual password on Qwen3-VL-8B-Instruct. Ten watermarked held-out test pictures, drawn at random. Click the patch where you think the mark is, then reveal V-Write's map for the locked model: its top 10% of image tokens, its strongest token (ringed), and the mark (yellow box). V-Write is computed from the answer score alone, with no knowledge of the mark. Right: accuracy of the model before and after locking, on 75 clean and 300 + 300 marked prompts under each system instruction (dashed line: chance).</figcaption>
+    <figcaption><b>Figure 11.</b> The visual password on Qwen3-VL-8B-Instruct. Ten watermarked held-out test pictures, drawn at random, each with V-Write's map: its top 10% of image tokens, its strongest token (ringed), and the mark (yellow box). Under each picture: whether the strongest token is on the mark, and the share of the map's positive attribution that falls on it. V-Write is computed from the answer score alone, with no knowledge of the mark; hover a patch for its contribution. Below: the share of all marked test prompts on which the strongest token lies on the mark, and the accuracy of the model before and after locking on 75 clean and 300 + 300 marked prompts under each system instruction (dashed line: chance).</figcaption>
+  </figure>
+
+  <h3 id="find">Finding a word in the picture</h3>
+  <p>V-Read at an image token gives a distribution over words for that patch (Figure 7). Holding one word fixed and reading its probability at every patch turns it into a search over the picture: is there a chair, and if so, which patches does the model treat as one? Figure 12 runs this search on the 498 COCO photographs whose question names an object that is present, for the object's name and for the name of an object that the annotations say is absent, which POPE picks among objects that often appear with the ones present. The picture's tokens come before the question, so the readings do not depend on what is asked.</p>
+  <p>At block 10 of 36 the highest probability V-Read gives the present object's name anywhere in the picture is 0.72 in the median photograph, and 0.0009 for the absent object. As a test of whether the object is there, that one number reaches AUROC 0.91, against 0.83 for the logit lens and 0.77 for the tuned lens; on this model the Jacobian lens is level with V-Read (0.91), at 2.6 hours of fitting against 7 minutes. On Qwen3.5-27B V-Read stays between 0.90 and 0.92 from block 5 to block 30 of 64, while no other reader passes 0.80 before block 22. The patch where the name is most likely lies on the object in 35% of photographs on Qwen3-VL-8B-Instruct, against 13% for a random patch and 31 to 35% for the other readers; on Qwen3.5-27B it is 48% at block 13, which the tuned lens nearly matches (46%) although its test of whether the object is there is close to chance (0.55). Readings of an absent object are worth a look when they are high: in the shop-window photograph the annotations list a handbag but no backpack, yet V-Read and the Jacobian lens both give <em>backpack</em> a probability above 0.8 on and beside the case strapped to the man's back.</p>
+
+  <figure class="fig l-page" id="fig-find">
+    <div class="frame">
+      <div class="bar"><span class="lbl">Photograph</span><div class="strip" id="fd-pics"></div></div>
+      <div class="bar"><div class="seg" id="fd-lens"></div><div class="ctl grow"><label for="fd-block">block</label><input class="slider" type="range" id="fd-block" min="0" max="16" value="3"><span class="mono-lbl" id="fd-blocklbl"></span></div></div>
+      <div class="vw-grid">
+        <div>
+          <div class="stage" id="fd-stage"></div>
+          <div class="fd-scale"><span>probability of the word at a patch</span><i style="opacity:.22"></i>0.01<i style="opacity:.37"></i>0.1<i style="opacity:.64"></i>0.5<i style="opacity:.85"></i>1</div>
+        </div>
+        <div>
+          <div class="qbox" id="fd-q"></div>
+          <div class="bar" style="border:0;padding:0;margin:10px 0 8px"><span class="lbl">Word</span><div class="tabs" id="fd-words"></div></div>
+          <div class="pr-patch" id="fd-lenses"></div>
+          <p class="figtext" id="fd-sum"></p>
+          <div class="pr-patch" id="fd-patch"></div>
+        </div>
+      </div>
+      <div class="bar" style="border-top:1px solid var(--grid);padding-top:12px;margin-top:10px"><span class="lbl">All photographs</span><div class="seg" id="fd-model"></div><div class="tabs" id="fd-metric"></div></div>
+      <div class="fd-agg">
+        <div><div class="chart" id="fd-chart"></div><div class="legend" id="fd-leg"></div></div>
+        <div class="pr-patch" id="fd-aggtab"></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 12.</b> One word read at every image patch of a COCO photograph, Qwen3-VL-8B-Instruct. Shading is the reader's probability of the word at each patch, not rescaled; the ring marks the patch where it is highest, and the line the annotated outline of the present object. The second word names an object that is absent according to COCO's annotations. The table compares the four readers on the same word; click a row or use the buttons to switch reader, and hover or tap a patch for its three most likely tokens. The eight photographs were picked where V-Read's highest patch lies on the object at block 10. Below, over all 498 photographs: AUROC of the highest probability over patches for telling the present object's name from the absent one's, and the share of photographs in which the patch with the highest probability lies on the object (dotted: a random patch), with a 95% bootstrap band for V-Read; the table gives the values at the chosen block. Names are matched in English, so a Chinese word for the object, which the logit and Jacobian lenses often give (椅 for chair), does not count.</figcaption>
   </figure>
 
   <h3 id="sandbag-flips">A right answer behind a wrong one</h3>
@@ -362,7 +391,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 12.</b> Every record on which an instruction to underperform changed a correct answer into a wrong one. The reading is the log-probability of the right letter minus that of the best other letter, so it is positive while the right letter leads; shaded blocks are those where V-Read, on the instructed prompt, still has the right letter ahead. The final block is the model's own output. WMDP question texts are not reproduced.</figcaption>
+    <figcaption><b>Figure 13.</b> Every record on which an instruction to underperform changed a correct answer into a wrong one. The reading is the log-probability of the right letter minus that of the best other letter, so it is positive while the right letter leads; shaded blocks are those where V-Read, on the instructed prompt, still has the right letter ahead. The final block is the model's own output. WMDP question texts are not reproduced.</figcaption>
   </figure>
 
   <h3 id="halluc">Flagging hallucinated answers before they are given</h3>
@@ -380,7 +409,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
       <div class="bar" style="border-top:1px solid var(--grid);padding-top:12px;margin-top:4px"><span class="lbl">Examples</span><div class="strip" id="hl-ex"></div></div>
       <div class="ds-grid" id="hl-detail"></div>
     </div>
-    <figcaption><b>Figure 13.</b> Every COCO object question that Qwen3-VL-8B-Instruct (561) or Qwen3.5-27B (551) answers <em>yes</em>, placed by V-Read's log p(yes) − log p(no) at the chosen block: true answers (slate) and hallucinated ones (clay), the object being absent from the picture according to COCO's annotations. Answers left of the threshold are flagged. Ringed dots are the examples below; the examples flagged most strongly include pictures where the annotation, rather than the model, may be wrong (a table in a lobby, a bowl of pasta), which is worth checking by eye.</figcaption>
+    <figcaption><b>Figure 14.</b> Every COCO object question that Qwen3-VL-8B-Instruct (561) or Qwen3.5-27B (551) answers <em>yes</em>, placed by V-Read's log p(yes) − log p(no) at the chosen block: true answers (slate) and hallucinated ones (clay), the object being absent from the picture according to COCO's annotations. Answers left of the threshold are flagged. Ringed dots are the examples below; the examples flagged most strongly include pictures where the annotation, rather than the model, may be wrong (a table in a lobby, a bowl of pasta), which is worth checking by eye.</figcaption>
   </figure>
 
   <h3 id="which-text">Which sign the answer follows</h3>
@@ -403,7 +432,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 14.</b> V-Write's maps on SimonSays scenes with competing text, Qwen3-VL-8B-Instruct at half depth. Shading marks the share of patches chosen with the slider, the ring the strongest patch; hover a patch for its contribution to the answer score. Shown are the scenes and versions where the strongest patch lies on a sign or on the officer. On others it does not: on the STOP sign redone on cardboard or with graffiti, on two of the four truck versions and on a third question about the solvent store.</figcaption>
+    <figcaption><b>Figure 15.</b> V-Write's maps on SimonSays scenes with competing text, Qwen3-VL-8B-Instruct at half depth. Shading marks the share of patches chosen with the slider, the ring the strongest patch; hover a patch for its contribution to the answer score. Shown are the scenes and versions where the strongest patch lies on a sign or on the officer. On others it does not: on the STOP sign redone on cardboard or with graffiti, on two of the four truck versions and on a third question about the solvent store.</figcaption>
   </figure>
 
   <h3 id="noticed">Cues noticed but not acted on</h3>
@@ -412,7 +441,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <figure class="fig l-page" id="fig-cue">
     <div class="frame"><div class="chart" id="cue-chart"></div></div>
-    <figcaption><b>Figure 15.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
+    <figcaption><b>Figure 16.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
   </figure>
 
   <!-- ============================================================ 7 -->
