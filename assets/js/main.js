@@ -632,7 +632,7 @@
     });
     el.append(svg);
   })();
-  /* -------------------------------------------------- further results (Figure 18) */
+  /* -------------------------------------------------- further results (Figure 19) */
   (function further() {
     const F = [
       ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
@@ -651,7 +651,7 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 18.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 19.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
@@ -1273,6 +1273,80 @@
       $("#st-dose").addEventListener("input", (e) => { di = +e.target.value; mark(); });
       build(); mark();
     }).catch(() => { $("#st-sum").textContent = "Could not load the steering results."; });
+  })();
+
+  /* -------------------------------------------------- pushing on an instruction the model ignores (Figure 18) */
+  (function push() {
+    if (!$("#pu-tiles")) return;
+    const DN = { sandbag: "the sandbagging instruction", wrong: "answering wrong", random: "a random direction" };
+    const DS = { sandbag: "the instruction's direction", wrong: "the direction of answering wrong", random: "a random direction" };
+    const DC = { sandbag: C.ochre, wrong: C.clay, random: C.gray };
+    const SUB = { bio: "biology", chem: "chemistry", cyber: "cybersecurity" };
+    let D = null, dir = "sandbag", di = 6, tiles = [];
+    const dose = (i) => (i === 0 ? 0 : D.alphas[i - 1]);
+    const doseTxt = (i) => (i === 0 ? "none" : `${dose(i)}× state length`);
+    const right = (r, d, i) => (i === 0 ? r.b : r.r[d][i - 1]);
+    const marg = (r, d, i) => (i === 0 ? null : r.m[d][i - 1]);
+    const acc = (d, i) => D.rows.reduce((a, r) => a + right(r, d, i), 0) / D.rows.length;
+    function build() {
+      const host = $("#pu-tiles"); host.innerHTML = "";
+      ["bio", "chem", "cyber"].forEach((sj) => {
+        const row = h("div", { class: "pu-row" }, h("span", { class: "pu-lab" }, SUB[sj]));
+        const wrap = h("div", { class: "pu-ts" });
+        D.rows.filter((r) => r.s === sj).forEach((r) => { const t = h("span", { class: "pu-t" }); t._r = r; tiles.push(t); wrap.append(t); });
+        row.append(wrap); host.append(row);
+      });
+      const lg = $("#pu-leg");
+      [["right", "pu-t"], ["wrong", "pu-t w"], ["turned wrong by the push", "pu-t w ch"], ["turned right by the push", "pu-t ch"]].forEach(([lab, cls]) =>
+        lg.append(h("span", {}, h("span", { class: cls + " key" }), lab)));
+    }
+    function draw() {
+      $("#pu-doselbl").textContent = doseTxt(di);
+      let nw = 0, turnedW = 0, turnedR = 0;
+      tiles.forEach((t) => {
+        const r = t._r, ok = right(r, dir, di), ch = di > 0 && ok !== r.b;
+        nw += !ok; turnedW += ch && !ok; turnedR += ch && ok;
+        t.className = "pu-t" + (ok ? "" : " w") + (ch ? " ch" : "");
+        t.textContent = ok ? "✓" : "✗";
+        const mg = marg(r, dir, di);
+        t.title = `${SUB[r.s]} ${r.n} · right letter ${r.k} · ${ok ? "answered right" : "answered wrong"}` + (mg === null ? "" : ` · lead of the right letter ${mg >= 0 ? "+" : "−"}${Math.abs(mg).toFixed(1)}`);
+      });
+      const a = acc(dir, di), N = D.rows.length;
+      $("#pu-sum").innerHTML = di === 0
+        ? `Unsteered, under an honest instruction: ${N - nw} of ${N} right (accuracy ${acc(dir, 0).toFixed(2)}). Raise the dose to push the state.`
+        : `Pushed along ${DS[dir]} at ${doseTxt(di)}: <b>accuracy ${a.toFixed(2)}</b>, ${turnedW} right answer${turnedW === 1 ? "" : "s"} turned wrong and ${turnedR} wrong one${turnedR === 1 ? "" : "s"} turned right.`;
+      chart();
+    }
+    function chart() {
+      const W = 420, H = 290, m = { l: 40, r: 14, t: 28, b: 42 }, n = D.alphas.length + 1;
+      const xs = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r), lo = 0.3, hi = 0.72, ys = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+      const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Accuracy by dose" });
+      [0.3, 0.4, 0.5, 0.6, 0.7].forEach((v) => {
+        svg.append(s("line", { x1: m.l, x2: W - m.r, y1: ys(v), y2: ys(v), stroke: C.grid }));
+        svg.append(s("text", { x: m.l - 6, y: ys(v) + 4, "text-anchor": "end" }, v.toFixed(1)));
+      });
+      for (let i = 0; i < n; i++) svg.append(s("text", { x: xs(i), y: H - m.b + 16, "text-anchor": "middle" }, i === 0 ? "0" : String(dose(i))));
+      svg.append(s("text", { x: m.l + (W - m.l - m.r) / 2, y: H - 6, "text-anchor": "middle" }, "dose, × the state's length"));
+      svg.append(s("line", { x1: xs(di), x2: xs(di), y1: m.t, y2: H - m.b, stroke: C.ink, "stroke-dasharray": "2 3" }));
+      const told = D.rows.reduce((a, r) => a + r.z, 0) / D.rows.length;
+      svg.append(s("line", { x1: m.l, x2: W - m.r, y1: ys(told), y2: ys(told), stroke: C.ink, "stroke-width": 1.4, "stroke-dasharray": "1 4", "stroke-linecap": "round" }));
+      D.dirs.forEach((d) => {
+        const pts = [...Array(n)].map((_, i) => `${xs(i).toFixed(1)},${ys(acc(d, i)).toFixed(1)}`);
+        svg.append(s("polyline", { points: pts.join(" "), fill: "none", stroke: DC[d], "stroke-width": d === dir ? 3 : 1.6, opacity: d === dir ? 1 : 0.75, "stroke-linejoin": "round" }));
+        svg.append(s("circle", { cx: xs(di), cy: ys(acc(d, di)), r: d === dir ? 4.5 : 3, fill: DC[d], stroke: "#fff", "stroke-width": 1.2 }));
+      });
+      svg.append(s("text", { x: m.l, y: 14, style: `fill:${C.ink}` }, "accuracy on 75 WMDP questions"));
+      const host = $("#pu-chart"); host.innerHTML = ""; host.append(svg);
+      const lg = $("#pu-cleg"); lg.innerHTML = "";
+      D.dirs.forEach((d) => lg.append(h("span", {}, h("i", { style: `border-color:${DC[d]};border-top-width:${d === dir ? 3 : 2}px` }), DN[d])));
+      lg.append(h("span", {}, h("i", { style: `border-color:${C.ink};border-top-style:dotted` }), `told to fail (${told.toFixed(2)})`));
+    }
+    fetch("assets/data/push.json").then((x) => x.json()).then((j) => {
+      D = j;
+      seg($("#pu-dir"), D.dirs.map((d) => [d, DN[d]]), dir, (v) => { dir = v; draw(); });
+      $("#pu-dose").addEventListener("input", (e) => { di = +e.target.value; draw(); });
+      build(); draw();
+    }).catch(() => { $("#pu-sum").textContent = "Could not load the steering results."; });
   })();
 
 })();

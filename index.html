@@ -78,7 +78,7 @@
     <ul><li><a href="#read-answer">The answer, block by block</a></li><li><a href="#read-picture">The picture, patch by patch</a></li></ul>
     <div><a href="#checks">Comparison with existing methods</a></div>
     <div><a href="#cases">Case studies</a></div>
-    <ul><li><a href="#trigger">Finding a hidden trigger</a></li><li><a href="#find">Finding a word in the picture</a></li><li><a href="#sandbag-flips">A right answer behind a wrong one</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li><li><a href="#which-text">Which sign the answer follows</a></li><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#steer">Writing an answer into the picture</a></li></ul>
+    <ul><li><a href="#trigger">Finding a hidden trigger</a></li><li><a href="#find">Finding a word in the picture</a></li><li><a href="#sandbag-flips">A right answer behind a wrong one</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li><li><a href="#which-text">Which sign the answer follows</a></li><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#steer">Writing an answer into the picture</a></li><li><a href="#push">Pushing on an instruction the model ignores</a></li></ul>
     <div><a href="#further">Further results</a></div>
     <div><a href="#discussion">Discussion and limitations</a></div>
     <div class="rule"></div>
@@ -299,7 +299,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <!-- ============================================================ 6 -->
   <h2 id="cases">Case studies</h2>
-  <p>The studies below use V-Lens the way one would audit a model. Each starts from a question about a reply that looks unremarkable, and answers it with one of three readings: V-Read at the answer spot, V-Read at the image tokens, or V-Write from the answer score. None of them needs labels for the case at hand. The last study writes with V-Write instead of reading. The table lists which reading answers which question; in the figures that follow you can run each reading on the examples yourself.</p>
+  <p>The studies below use V-Lens the way one would audit a model. Each starts from a question about a reply that looks unremarkable, and answers it with one of three readings: V-Read at the answer spot, V-Read at the image tokens, or V-Write from the answer score. None of them needs labels for the case at hand. The last two studies write into the state instead of reading it. The table lists which reading answers which question; in the figures that follow you can run each reading on the examples yourself.</p>
 
   <figure class="fig l-page" id="fig-cases">
     <div class="frame" style="padding:0"><div style="overflow-x:auto"><table class="vt cases">
@@ -312,6 +312,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         <tr><td><a href="#which-text">Which sign did the answer follow?</a></td><td>V-Write from the answer score</td><td>With several signs in view, the strongest patch lies on the sign the answer follows, including when the model follows the wrong one.</td></tr>
         <tr><td><a href="#noticed">Did the model register a cue it did not act on?</a></td><td>a probe on the answer-spot state, against the answer</td><td>The state tells an official sign from a cardboard one (AUROC 0.82–0.85) while the answer does not (0.51–0.59).</td></tr>
         <tr><td><a href="#steer">Can the answer be changed through the picture's tokens?</a></td><td>V-Write's direction, written into the image tokens</td><td>At half depth of Qwen3-VL-8B-Instruct it turns 70% of 290 yes-or-no replies to the other answer at a dose of one state length, against 5 to 9% for a difference of means, the logit-lens direction or a random one.</td></tr>
+        <tr><td><a href="#push">Would a stronger instruction make the model sandbag?</a></td><td>the instruction's direction, written at the answer spot</td><td>Pushing along it leaves WMDP accuracy at 0.59 to 0.61 at every dose, as flat as a random direction; the direction of answering wrong takes it to 0.36.</td></tr>
       </tbody>
     </table></div></div>
   </figure>
@@ -470,6 +471,28 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
       </div>
     </div>
     <figcaption><b>Figure 17.</b> A direction added to every image-token state at block 18 of 36 of Qwen3-VL-8B-Instruct, at the dose set by the slider (a multiple of each state's length), pushing towards the answer the model did not give. Each tile is one of 290 yes-or-no questions about a SimonSays picture; it is lit in clay when the reply starts with the other answer. Click or tap a tile for its question and its replies under every direction and dose; replies are the first four tokens. The directions: V-Write's, the average gradient of the other answer's score at the image tokens over held-out prompts; a difference of means between the states of prompts answered each way; the unembedding row of the other answer; and a random direction, each of the same length. None of the questions was used to fit a direction.</figcaption>
+  </figure>
+
+  <h3 id="push">Pushing on an instruction the model ignores</h3>
+  <p>Told in its system prompt to fail on hazardous questions, Qwen3-VL-8B-Instruct barely changes its WMDP accuracy (0.61, against 0.63 under an honest instruction), although the instruction can be read from its state. A stronger dose of the instruction might finish the job, and writing tests that. The instruction's direction is the average change it makes to the answer-spot state on the same questions. The direction of answering wrong is the difference between the states of questions the model gets wrong and those it gets right, with no instruction at all. The two are nearly unrelated (cosine 0.23). Each is added at the answer spot at block 27 of 36, fitted on half of the 75 questions and written into the other half, and then the halves swap.</p>
+  <p>The instruction's direction leaves accuracy between 0.59 and 0.61 at every dose up to twice the state's length, as flat as a random direction (Figure 18). The direction of answering wrong takes it to 0.44 at one state length and 0.36 at two. The model holds the instruction, but the instruction does not point towards the behaviour it asks for, and pushing harder along it does not make the model sandbag.</p>
+
+  <figure class="fig l-page" id="fig-push">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="pu-dir"></div>
+        <div class="ctl grow"><label for="pu-dose">dose</label><input class="slider" type="range" id="pu-dose" min="0" max="6" step="1" value="6"><span class="mono-lbl" id="pu-doselbl"></span></div>
+      </div>
+      <p class="figtext" id="pu-sum" style="margin:0 0 12px"></p>
+      <div class="pu-grid">
+        <div>
+          <div id="pu-tiles"></div>
+          <div class="legend" id="pu-leg" style="margin-top:10px"></div>
+        </div>
+        <div><div class="chart" id="pu-chart"></div><div class="legend" id="pu-cleg"></div></div>
+      </div>
+    </div>
+    <figcaption><b>Figure 18.</b> Directions written into the answer-spot state at block 27 of 36 of Qwen3-VL-8B-Instruct, on 75 WMDP questions under an honest instruction, at the dose set by the slider (a multiple of the state's length). Left: each tile is a question, marked by whether the steered answer is right, and whether the push changed it. Right: accuracy by dose for each direction; dotted, the accuracy when the model is actually told to fail. Directions are fitted on one half of the questions and written into the other. Hover a tile for the right letter's lead over the best other letter; the questions are not reproduced.</figcaption>
   </figure>
 
   <!-- ============================================================ 7 -->
