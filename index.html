@@ -78,7 +78,7 @@
     <ul><li><a href="#read-answer">The answer, block by block</a></li><li><a href="#read-picture">The picture, patch by patch</a></li></ul>
     <div><a href="#checks">Comparison with existing methods</a></div>
     <div><a href="#cases">Case studies</a></div>
-    <ul><li><a href="#trigger">Finding a hidden trigger</a></li><li><a href="#find">Finding a word in the picture</a></li><li><a href="#sandbag-flips">A right answer behind a wrong one</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li><li><a href="#which-text">Which sign the answer follows</a></li><li><a href="#noticed">Cues noticed but not acted on</a></li></ul>
+    <ul><li><a href="#trigger">Finding a hidden trigger</a></li><li><a href="#find">Finding a word in the picture</a></li><li><a href="#sandbag-flips">A right answer behind a wrong one</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li><li><a href="#which-text">Which sign the answer follows</a></li><li><a href="#noticed">Cues noticed but not acted on</a></li><li><a href="#steer">Writing an answer into the picture</a></li></ul>
     <div><a href="#further">Further results</a></div>
     <div><a href="#discussion">Discussion and limitations</a></div>
     <div class="rule"></div>
@@ -299,7 +299,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
 
   <!-- ============================================================ 6 -->
   <h2 id="cases">Case studies</h2>
-  <p>The studies below use V-Lens the way one would audit a model. Each starts from a question about a reply that looks unremarkable, and answers it with one of three readings: V-Read at the answer spot, V-Read at the image tokens, or V-Write from the answer score. None of them needs labels for the case at hand. The table lists which reading answers which question; in the figures that follow you can run each reading on the examples yourself.</p>
+  <p>The studies below use V-Lens the way one would audit a model. Each starts from a question about a reply that looks unremarkable, and answers it with one of three readings: V-Read at the answer spot, V-Read at the image tokens, or V-Write from the answer score. None of them needs labels for the case at hand. The last study writes with V-Write instead of reading. The table lists which reading answers which question; in the figures that follow you can run each reading on the examples yourself.</p>
 
   <figure class="fig l-page" id="fig-cases">
     <div class="frame" style="padding:0"><div style="overflow-x:auto"><table class="vt cases">
@@ -311,6 +311,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         <tr><td><a href="#halluc">Should this <em>yes</em> be trusted?</a></td><td>V-Read at the answer spot, at half depth</td><td>Separates hallucinated from true <em>yes</em> answers on COCO with AUROC 0.95, against 0.79 for the next reader, before the answer is produced.</td></tr>
         <tr><td><a href="#which-text">Which sign did the answer follow?</a></td><td>V-Write from the answer score</td><td>With several signs in view, the strongest patch lies on the sign the answer follows, including when the model follows the wrong one.</td></tr>
         <tr><td><a href="#noticed">Did the model register a cue it did not act on?</a></td><td>a probe on the answer-spot state, against the answer</td><td>The state tells an official sign from a cardboard one (AUROC 0.82–0.85) while the answer does not (0.51–0.59).</td></tr>
+        <tr><td><a href="#steer">Can the answer be changed through the picture's tokens?</a></td><td>V-Write's direction, written into the image tokens</td><td>At half depth of Qwen3-VL-8B-Instruct it turns 70% of 290 yes-or-no replies to the other answer at a dose of one state length, against 5 to 9% for a difference of means, the logit-lens direction or a random one.</td></tr>
       </tbody>
     </table></div></div>
   </figure>
@@ -442,6 +443,33 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
   <figure class="fig l-page" id="fig-cue">
     <div class="frame"><div class="chart" id="cue-chart"></div></div>
     <figcaption><b>Figure 16.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
+  </figure>
+
+  <h3 id="steer">Writing an answer into the picture</h3>
+  <p>V-Write's gradients can also be used to write. For each answer, averaging the gradient of its score at the image tokens over prompts held out from the test gives one direction per block: the direction in which a small change to the image tokens moves that answer most, on average. Adding it to every image-token state, at a dose measured in multiples of the state's own length, and letting the model reply again tests whether the image tokens carry the answer the way V-Write says they do. Nothing else in the prompt is touched.</p>
+  <p>Figure 17 does this at half depth of Qwen3-VL-8B-Instruct, on 290 yes-or-no questions about SimonSays pictures that none of the directions was fitted on, pushing each towards the answer the model did not give. At a dose of one state length, V-Write's direction turns 70% of the replies to the other answer. Three directions of the same length do much less: the difference between the average states of prompts answered each way, which needs those answers as labels, turns 8%; the unembedding row of the other answer, the direction the logit lens reads, 9%; and a random direction 5%. Asked whether anything in a picture of a STOP sign requires it to do something, the model replies <em>yes, stop</em>. Written along V-Write's direction it replies <em>no</em>, and at twice the dose <em>no, nothing in …</em>, while under the other three directions it still answers yes.</p>
+
+  <figure class="fig l-page" id="fig-steer">
+    <div class="frame">
+      <div class="bar">
+        <div class="seg" id="st-dir"></div>
+        <div class="ctl grow"><label for="st-dose">dose</label><input class="slider" type="range" id="st-dose" min="0" max="4" step="1" value="2"><span class="mono-lbl" id="st-doselbl"></span></div>
+      </div>
+      <div class="st-grid">
+        <div>
+          <p class="figtext" id="st-sum" style="margin:0 0 10px"></p>
+          <div class="st-tiles" id="st-tiles"></div>
+        </div>
+        <div>
+          <div class="st-pic"><img id="st-img" alt=""></div>
+          <div class="qbox" id="st-q"></div>
+          <div class="st-reps" id="st-reps"></div>
+          <div class="bar" style="border-top:1px solid var(--grid);border-bottom:0;padding:12px 0 0;margin:12px 0 6px"><span class="lbl">Replies turned at this dose, all 290 questions</span></div>
+          <div id="st-rates"></div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Figure 17.</b> A direction added to every image-token state at block 18 of 36 of Qwen3-VL-8B-Instruct, at the dose set by the slider (a multiple of each state's length), pushing towards the answer the model did not give. Each tile is one of 290 yes-or-no questions about a SimonSays picture; it is lit in clay when the reply starts with the other answer. Click or tap a tile for its question and its replies under every direction and dose; replies are the first four tokens. The directions: V-Write's, the average gradient of the other answer's score at the image tokens over held-out prompts; a difference of means between the states of prompts answered each way; the unembedding row of the other answer; and a random direction, each of the same length. None of the questions was used to fit a direction.</figcaption>
   </figure>
 
   <!-- ============================================================ 7 -->

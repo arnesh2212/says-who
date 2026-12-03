@@ -632,7 +632,7 @@
     });
     el.append(svg);
   })();
-  /* -------------------------------------------------- further results (Figure 17) */
+  /* -------------------------------------------------- further results (Figure 18) */
   (function further() {
     const F = [
       ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
@@ -651,7 +651,7 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 17.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 18.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
@@ -1209,6 +1209,70 @@
     tabs($("#fd-metric"), [["auc", "in the picture or not"], ["hit", "where"]], metric, (v) => { metric = v; chart(); lensLegend($("#fd-leg"), v === "hit" ? [["a random patch", C.ink, "dot"]] : []); }, "chip");
     lensLegend($("#fd-leg"));
     load(); chart();
+  })();
+
+  /* -------------------------------------------------- writing an answer into the picture (Figure 17) */
+  (function steer() {
+    if (!$("#st-tiles")) return;
+    const DN = { vw: "V-Write's direction", dm: "difference of means", ll: "logit-lens direction", rd: "random direction" };
+    const DC = { vw: C.clay, dm: C.slate, ll: C.gray, rd: C.faint };
+    const DOSES = [0, 0.5, 1, 2, 4];
+    let D = null, dir = "vw", di = 2, sel = 0;
+    const word = (t) => ((t || "").toLowerCase().match(/[a-z]+/) || [""])[0];
+    const other = (r) => (r.said === "yes" ? "no" : "yes");
+    const reply = (r, k, d) => (d === 0 ? r.base : r.rep[k][d - 1]);
+    const turned = (r, k, d) => d > 0 && word(reply(r, k, d)) === other(r);
+    const doseTxt = (d) => (d === 0 ? "none" : `${DOSES[d]}× state length`);
+    let tiles = [];
+    function build() {
+      const host = $("#st-tiles"); host.innerHTML = "";
+      const rows = Math.ceil((Math.max(...D.recs.map((r) => r.i)) + 1) / D.cols);
+      tiles = D.recs.map((r, n) => {
+        const cx = r.i % D.cols, cy = Math.floor(r.i / D.cols);
+        const t = h("button", { class: "st-t", "aria-label": r.q, title: r.q,
+          style: `background-size:${D.cols * 100}% ${rows * 100}%;background-position:${(100 * cx / (D.cols - 1)).toFixed(3)}% ${(100 * cy / Math.max(1, rows - 1)).toFixed(3)}%`,
+          onclick: () => { sel = n; mark(); if (innerWidth < 900) $("#st-img").scrollIntoView({ block: "center", behavior: "smooth" }); } });
+        host.append(t);
+        return t;
+      });
+    }
+    function mark() {
+      let k = 0;
+      D.recs.forEach((r, n) => { const f = turned(r, dir, di); k += f; tiles[n].classList.toggle("fl", f); tiles[n].classList.toggle("sel", n === sel); });
+      const N = D.recs.length;
+      $("#st-doselbl").textContent = doseTxt(di);
+      $("#st-sum").innerHTML = di === 0
+        ? `Unsteered, every reply is the model's own answer. Raise the dose to push the image tokens towards the other one.`
+        : `${esc(DN[dir][0].toUpperCase() + DN[dir].slice(1))} at ${doseTxt(di)}: <b>${k} of ${N}</b> replies turned to the other answer (${Math.round(100 * k / N)}%).`;
+      const box = $("#st-rates"); box.innerHTML = "";
+      const tb = h("table", { class: "st-rate" });
+      D.dirs.forEach((d) => {
+        const v = di === 0 ? 0 : D.stats[d][di - 1];
+        tb.append(h("tr", { class: d === dir ? "on" : "", onclick: () => pick(d) }, h("td", {}, DN[d]),
+          h("td", { class: "bar" }, h("i", { style: `width:${Math.max(0.5, 100 * v).toFixed(1)}%;background:${DC[d]}` })),
+          h("td", { class: "num" }, `${Math.round(100 * v)}%`)));
+      });
+      box.append(tb);
+      detail();
+    }
+    function detail() {
+      const r = D.recs[sel];
+      const im = $("#st-img"); const src = `assets/img/steer/p${r.i}.jpg`; if (im.getAttribute("src") !== src) im.src = src; im.alt = r.q;
+      $("#st-q").innerHTML = `<div class="who">question</div><div class="txt">${esc(r.q)}</div><div class="who">reply, unsteered</div><div class="txt">${esc(r.base)}</div>`;
+      const tb = h("table", { class: "st-rep" });
+      tb.append(h("tr", {}, h("th", {}, "reply at dose"), ...DOSES.slice(1).map((d, j) => h("th", { class: j + 1 === di ? "cur" : "" }, `${d}×`))));
+      D.dirs.forEach((k) => tb.append(h("tr", { class: k === dir ? "on" : "" }, h("td", { class: "nm" }, DN[k]),
+        ...DOSES.slice(1).map((_, j) => h("td", { class: (turned(r, k, j + 1) ? "fl " : "") + (j + 1 === di ? "cur" : "") }, reply(r, k, j + 1))))));
+      const host = $("#st-reps"); host.innerHTML = ""; host.append(tb);
+    }
+    function pick(d) { dir = d; $$("button", $("#st-dir")).forEach((b) => b.classList.toggle("on", b.dataset.v === d)); mark(); }
+    fetch("assets/data/steer.json").then((x) => x.json()).then((j) => {
+      D = j;
+      sel = Math.max(0, D.recs.findIndex((r) => r.id === "openimages_orig_00240"));
+      seg($("#st-dir"), D.dirs.map((d) => [d, DN[d]]), dir, pick);
+      $("#st-dose").addEventListener("input", (e) => { di = +e.target.value; mark(); });
+      build(); mark();
+    }).catch(() => { $("#st-sum").textContent = "Could not load the steering results."; });
   })();
 
 })();

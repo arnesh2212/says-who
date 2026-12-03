@@ -437,3 +437,30 @@ table.fd-agg-t td:first-child { width: 34%; }
 @media (max-width: 900px) { .pw-grid, .vw-grid, .coco-wrap { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { #pw-acc { overflow-x: auto; } #pw-acc svg { min-width: 360px; } #tg-stats .val { font-size: 16px; } }
 table.fd-agg-t td { white-space: normal; }
+
+/* writing an answer into the picture (Figure 17) */
+.st-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; }
+.st-t { aspect-ratio: 1; padding: 0; border: 0; border-radius: 2px; cursor: pointer; background-image: url(../img/steer/sheet.jpg); background-repeat: no-repeat; position: relative; filter: grayscale(.85); opacity: .5; transition: opacity .15s, filter .15s; }
+.st-t.fl { filter: none; opacity: 1; box-shadow: inset 0 0 0 3px var(--clay); }
+.st-t.sel { opacity: 1; outline: 2.5px solid #000; outline-offset: 1px; z-index: 1; }
+.st-t:hover { opacity: 1; filter: none; }
+.st-pic { width: 100%; max-width: 260px; margin: 0 0 10px; }
+.st-pic img { width: 100%; aspect-ratio: 1; display: block; border-radius: 3px; border: 1px solid var(--line); background: var(--panel); }
+.st-reps { overflow-x: auto; }
+table.st-rep { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.3; }
+table.st-rep th { font-weight: 500; font-size: 11px; color: var(--faint); text-align: left; padding: 3px 5px; border-bottom: 1px solid #ddd; }
+table.st-rep td { padding: 4px 5px; border-bottom: 1px solid #f0ede6; color: var(--ink-strong); vertical-align: top; }
+table.st-rep td.nm { color: var(--sub); white-space: nowrap; }
+table.st-rep tr.on td.nm { color: #000; font-weight: 600; }
+table.st-rep .cur { background: #F4F3EE; }
+table.st-rep td.fl { color: var(--clay-dk); font-weight: 600; }
+table.st-rate { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.st-rate td { padding: 4px 6px; cursor: pointer; }
+table.st-rate td:first-child { white-space: nowrap; color: var(--sub); width: 1%; }
+table.st-rate tr.on td:first-child { color: #000; font-weight: 600; }
+table.st-rate td.bar i { display: block; height: 10px; border-radius: 0 2px 2px 0; }
+table.st-rate td.num { text-align: right; width: 40px; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .st-grid { grid-template-columns: minmax(0, 1fr); } .st-tiles { grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); } }
+#fig-steer .ctl.grow .slider { flex: 1; min-width: 0; }
+#fig-steer .mono-lbl { min-width: 108px; }
