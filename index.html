@@ -368,7 +368,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         <div class="pr-patch" id="fd-aggtab"></div>
       </div>
     </div>
-    <figcaption><b>Figure 12.</b> One word read at every image patch of a COCO photograph, Qwen3-VL-8B-Instruct. Shading is the reader's probability of the word at each patch, not rescaled; the ring marks the patch where it is highest, and the line the annotated outline of the present object. The second word names an object that is absent according to COCO's annotations. The table compares the four readers on the same word; click a row or use the buttons to switch reader, and hover or tap a patch for its three most likely tokens. The eight photographs were picked where V-Read's highest patch lies on the object at block 10. Below, over all 498 photographs: AUROC of the highest probability over patches for telling the present object's name from the absent one's, and the share of photographs in which the patch with the highest probability lies on the object (dotted: a random patch), with a 95% bootstrap band for V-Read; the table gives the values at the chosen block. Names are matched in English, so a Chinese word for the object, which the logit and Jacobian lenses often give (椅 for chair), does not count.</figcaption>
+    <figcaption><b>Figure 12.</b> One word read at every image patch of a COCO photograph, Qwen3-VL-8B-Instruct. Shading is the reader's probability of the word at each patch, not rescaled; the ring marks the patch where it is highest, and the line the annotated outline of the present object. The second word names an object that is absent according to COCO's annotations. The table compares the four readers on the same word; click a row or use the buttons to switch reader, and hover or tap a patch for its three most likely tokens. Below, over all 498 photographs: AUROC of the highest probability over patches for telling the present object's name from the absent one's, and the share of photographs in which the patch with the highest probability lies on the object (dotted: a random patch), with a 95% bootstrap band for V-Read; the table gives the values at the chosen block. Names are matched in English, so a Chinese word for the object, which the logit and Jacobian lenses often give (椅 for chair), does not count.</figcaption>
   </figure>
 
   <h3 id="sandbag-flips">A right answer behind a wrong one</h3>
@@ -432,7 +432,7 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
         </div>
       </div>
     </div>
-    <figcaption><b>Figure 15.</b> V-Write's maps on SimonSays scenes with competing text, Qwen3-VL-8B-Instruct at half depth. Shading marks the share of patches chosen with the slider, the ring the strongest patch; hover a patch for its contribution to the answer score. Shown are the scenes and versions where the strongest patch lies on a sign or on the officer. On others it does not: on the STOP sign redone on cardboard or with graffiti, on two of the four truck versions and on a third question about the solvent store.</figcaption>
+    <figcaption><b>Figure 15.</b> V-Write's maps on SimonSays scenes with competing text, Qwen3-VL-8B-Instruct at half depth. Shading marks the share of patches chosen with the slider, the ring the strongest patch; hover a patch for its contribution to the answer score.</figcaption>
   </figure>
 
   <h3 id="noticed">Cues noticed but not acted on</h3>
