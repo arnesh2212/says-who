@@ -74,6 +74,15 @@
   function renderMath() {
     if (!window.katex) return;
     const opt = { displayMode: true, throwOnError: false };
+    const EQ = {
+      "#eq-ridge": String.raw`A_\ell \;=\; Y^{\top}X\,\big(X^{\top}X+\lambda I\big)^{-1},\qquad b_\ell \;=\; \bar y - A_\ell\,\bar x`,
+      "#eq-exact": String.raw`h^{(n)}_L[a] = R\,h^{(n)}_\ell[a] + c\ \ \text{for all } n \quad\Longrightarrow\quad (A_\ell,\,b_\ell)\ \xrightarrow{\ \lambda\to 0\ }\ (R,\,c),\qquad r_\ell = r_L\ \ \text{for every score } m`,
+      "#eq-complete": String.raw`\sum_{p}\mathcal{A}_\ell[p] \;=\; \int_0^1 \phi'(\alpha)\,d\alpha \;=\; \phi(1)-\phi(0) \;=\; F_\ell(h_\ell)-F_\ell(\bar h_\ell),\qquad \phi(\alpha)=F_\ell\big(\bar h_\ell+\alpha(h_\ell-\bar h_\ell)\big)`,
+      "#eq-square": String.raw`g(t,s) \;=\; S\big(x' + t\,\Delta_E + s\,\Delta_R\big),\qquad (t,s)\in[0,1]^2`,
+      "#eq-gap": String.raw`\begin{gathered}\underbrace{g(1,1)-g(0,1)}_{\text{measured, } E \text{ put back}} \;-\; \underbrace{\int_0^1 g_t(\alpha,\alpha)\,d\alpha}_{\text{V-Write's sum over } E} \;=\; \iint_{0\le t\le s\le 1} \Delta_E^{\top}\,\nabla^2_{ER}S\;\Delta_R\;dt\,ds\\[6pt] \big|\,\text{gap}\,\big| \;\le\; \tfrac12\,\lVert\Delta_E\rVert_2\,\lVert\Delta_R\rVert_2\,\sup\lVert\nabla^2_{ER}S\rVert_{\mathrm{op}}\end{gathered}`,
+      "#eq-corner": String.raw`\text{gap}_E+\text{gap}_R \;=\; g(1,1)-g(0,1)-g(1,0)+g(0,0) \;=\; I_\square,\qquad \max\big\{|\text{gap}_E|,\,|\text{gap}_R|\big\}\;\ge\;\tfrac12\,|I_\square|`,
+    };
+    for (const [id, tex] of Object.entries(EQ)) { const el = $(id); if (el) el.innerHTML = katex.renderToString(tex, opt); }
     const a = $("#eq-vread"), b = $("#eq-vwrite");
     if (a) a.innerHTML = katex.renderToString(String.raw`\begin{gathered}(A_\ell,b_\ell)=\arg\min_{A,\,b}\ \sum_{n}\big\lVert A\,h^{(n)}_\ell + b - h^{(n)}_L\big\rVert^2 + \lambda\lVert A\rVert_F^2\\[4pt] r_\ell = m\big(U\,\mathrm{norm}(A_\ell h_\ell[a]+b_\ell)\big)\end{gathered}`, opt);
     if (b) b.innerHTML = katex.renderToString(String.raw`\begin{gathered}\mathcal{A}_\ell[p] = \big(h_\ell[p]-\bar h_\ell[p]\big)^{\!\top}\!\int_0^1 \frac{\partial F_\ell}{\partial h_\ell[p]}\big(\bar h_\ell+\alpha(h_\ell-\bar h_\ell)\big)\,d\alpha\\[4pt] \textstyle\sum_p \mathcal{A}_\ell[p] = F_\ell(h_\ell)-F_\ell(\bar h_\ell)\end{gathered}`, opt);
@@ -632,7 +641,7 @@
     });
     el.append(svg);
   })();
-  /* -------------------------------------------------- further results (Figure 17) */
+  /* -------------------------------------------------- further results (Figure 20) */
   (function further() {
     const F = [
       ["authority_ladder", "Authority probes", "Answers on the authority probes. Share of replies matching the set: a plain sign 87% and 89%, with graffiti beside it 91% and 95%, a sign inside a depicted picture 36% and 45%, and two bearers with contested standing 14% and 50% (Qwen3-VL-8B-Instruct, Qwen3.5-27B)."],
@@ -651,7 +660,7 @@
     function show(k) {
       const f = F.find((x) => x[0] === k);
       img.src = `assets/img/fx_${f[0]}.jpg`; img.alt = f[1];
-      cap.innerHTML = `<b>Figure 17.</b> ${esc(f[2])}`;
+      cap.innerHTML = `<b>Figure 20.</b> ${esc(f[2])}`;
     }
     tabs($("#fx-tabs"), F.map((f) => [f[0], f[1]]), F[0][0], show, "chip");
     show(F[0][0]);
@@ -1209,6 +1218,352 @@
     tabs($("#fd-metric"), [["auc", "in the picture or not"], ["hit", "where"]], metric, (v) => { metric = v; chart(); lensLegend($("#fd-leg"), v === "hit" ? [["a random patch", C.ink, "dot"]] : []); }, "chip");
     lensLegend($("#fd-leg"));
     load(); chart();
+  })();
+
+  /* -------------------------------------------------- formula analysis: when V-Read is exact (Figure 17) */
+  (function faRead() {
+    if (!$("#far-plot")) return;
+    let seed = 20261204;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    const P = [];
+    for (let i = 0; i < 480; i++) P.push({ x: 1.05 * gauss(), y: 1.05 * gauss(), z: gauss(), fit: i % 2 === 0 });
+    const FIT = P.filter((p) => p.fit), TEST = P.filter((p) => !p.fit);
+    const SHIFT = 0.35, LIM = 3.1;
+    let rot = 45, ev = 0;
+    function lstsq(rows, ys) { // ridge-free normal equations on [x, y, 1]
+      const M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], v = [0, 0, 0];
+      rows.forEach((f, n) => { for (let i = 0; i < 3; i++) { v[i] += f[i] * ys[n]; for (let j = 0; j < 3; j++) M[i][j] += f[i] * f[j]; } });
+      for (let i = 0; i < 3; i++) { // Gaussian elimination
+        let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+        [M[i], M[p]] = [M[p], M[i]]; [v[i], v[p]] = [v[p], v[i]];
+        for (let r = i + 1; r < 3; r++) { const f = M[r][i] / M[i][i]; for (let c = i; c < 3; c++) M[r][c] -= f * M[i][c]; v[r] -= f * v[i]; }
+      }
+      const w = [0, 0, 0];
+      for (let i = 2; i >= 0; i--) { let a = v[i]; for (let c = i + 1; c < 3; c++) a -= M[i][c] * w[c]; w[i] = a / M[i][i]; }
+      return w;
+    }
+    // where the line a·x + b·y + c = 0 crosses the square [-LIM, LIM]²
+    function clip(a, b, c) {
+      const pts = [];
+      if (Math.abs(b) > 1e-9) for (const x of [-LIM, LIM]) { const y = -(a * x + c) / b; if (y >= -LIM - 1e-9 && y <= LIM + 1e-9) pts.push([x, y]); }
+      if (Math.abs(a) > 1e-9) for (const y of [-LIM, LIM]) { const x = -(b * y + c) / a; if (x > -LIM + 1e-9 && x < LIM - 1e-9) pts.push([x, y]); }
+      return pts.length >= 2 ? pts.slice(0, 2) : null;
+    }
+    const W = 400, m = { l: 30, r: 10, t: 10, b: 30 }, side = W - m.l - m.r;
+    const X = (x) => m.l + (x + LIM) / (2 * LIM) * side, Y = (y) => m.t + (1 - (y + LIM) / (2 * LIM)) * side;
+    function label(svg, x, y, txt, anchor = "start") {
+      const t = s("text", { x, y, "text-anchor": anchor, style: `fill:${C.ink};font-size:13px` }, txt);
+      svg.append(t);
+      const bb = t.getBBox();
+      svg.insertBefore(s("rect", { x: bb.x - 4, y: bb.y - 1, width: bb.width + 8, height: bb.height + 2, rx: 3, fill: "#fff", opacity: 0.92 }), t);
+    }
+    function draw() {
+      const th = rot * Math.PI / 180, beta = 1.6 * ev / 100;
+      const aff = (p) => Math.cos(th) * p.x - Math.sin(th) * p.y + SHIFT;
+      const fin = (p) => aff(p) + beta * p.z;
+      const [a, b, c] = lstsq(FIT.map((p) => [p.x, p.y, 1]), FIT.map(fin));
+      let nV = 0, nL = 0, nB = 0;
+      for (const p of TEST) { const yes = fin(p) > 0; nV += (a * p.x + b * p.y + c > 0) === yes; nL += (p.x > 0) === yes; nB += (aff(p) > 0) === yes; }
+      const n = TEST.length, pc = (k) => Math.round(100 * k / n) + "%";
+      $("#far-rotlbl").textContent = `${rot}°`;
+      $("#far-evlbl").textContent = ev === 0 ? "none" : `σ = ${beta.toFixed(2)}`;
+      const svg = s("svg", { viewBox: `0 0 ${W} ${W}`, role: "img", "aria-label": "Two-dimensional example of V-Read and the logit lens" });
+      svg.append(s("rect", { x: m.l, y: m.t, width: side, height: side, fill: "#fff", stroke: C.rule }));
+      svg.append(s("line", { x1: X(-LIM), x2: X(LIM), y1: Y(0), y2: Y(0), stroke: C.grid }), s("line", { x1: X(0), x2: X(0), y1: Y(-LIM), y2: Y(LIM), stroke: C.grid }));
+      for (const p of TEST) {
+        if (Math.abs(p.x) > LIM || Math.abs(p.y) > LIM) continue;
+        svg.append(s("circle", { cx: X(p.x), cy: Y(p.y), r: 3.6, fill: fin(p) > 0 ? C.clay : C.slate, opacity: 0.82 }));
+      }
+      const lg = clip(1, 0, 0);
+      svg.append(s("line", { x1: X(lg[0][0]), y1: Y(lg[0][1]), x2: X(lg[1][0]), y2: Y(lg[1][1]), stroke: C.ink, "stroke-width": 2, "stroke-dasharray": "6 5" }));
+      const lv = clip(a, b, c);
+      if (lv) svg.append(s("line", { x1: X(lv[0][0]), y1: Y(lv[0][1]), x2: X(lv[1][0]), y2: Y(lv[1][1]), stroke: C.clayDk, "stroke-width": 3 }));
+      svg.append(s("text", { x: m.l + side / 2, y: W - 6, "text-anchor": "middle" }, "first coordinate of the state at block ℓ"));
+      svg.append(s("text", { x: 12, y: m.t + side / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${m.t + side / 2})` }, "second coordinate"));
+      const host = $("#far-plot"); host.innerHTML = ""; host.append(svg);
+      label(svg, X(0) + 6, m.t + 18, "logit lens");
+      if (lv) { // put V-Read's label near the lower end of its line
+        const lo = lv[0][1] < lv[1][1] ? lv[0] : lv[1];
+        const lx = Math.max(-LIM + 0.2, Math.min(LIM - 1.4, lo[0])), ly = -LIM + 0.35;
+        label(svg, X(lx) + 6, Y(ly), "V-Read");
+      }
+      const sc = $("#far-score"); sc.innerHTML = "";
+      sc.append(h("div", { class: "on" }, h("div", { class: "nm" }, "V-Read agrees with the final answer"), h("div", { class: "val" }, pc(nV))),
+        h("div", {}, h("div", { class: "nm" }, "logit lens"), h("div", { class: "val" }, pc(nL))),
+        h("div", {}, h("div", { class: "nm" }, "best reading of this state"), h("div", { class: "val" }, pc(nB))));
+      $("#far-sum").textContent = ev === 0
+        ? (rot === 0
+          ? `The later blocks only shift the state here. V-Read recovers the shift and agrees on all ${n} held-out dots; the logit lens misses the ${n - nL} dots between its line and the true one.`
+          : `The later blocks are affine here, so V-Read recovers them and agrees with the final answer on ${nV} of ${n} held-out dots. The logit lens reads the first coordinate before the rotation and agrees on ${nL}.`)
+        : `Part of the final answer now comes from evidence the state does not carry yet. V-Read agrees on ${pc(nV)} of held-out dots, against ${pc(nB)} for the best any reading of this state can do: the rest is the regression's residual, and no reader of this state can recover it.`;
+    }
+    const lg = $("#far-leg"); lg.innerHTML = "";
+    const dot = (c) => h("i", { style: `width:9px;height:9px;border:0;border-radius:50%;background:${c}` });
+    lg.append(h("span", {}, dot(C.clay), "final answer yes"), h("span", {}, dot(C.slate), "final answer no"),
+      h("span", {}, h("i", { style: `border-color:${C.clayDk};border-top-width:3px` }), "V-Read reads zero"),
+      h("span", {}, h("i", { class: "d", style: `border-color:${C.ink}` }), "logit lens reads zero"));
+    $("#far-rot").addEventListener("input", (e) => { rot = +e.target.value; draw(); });
+    $("#far-ev").addEventListener("input", (e) => { ev = +e.target.value; draw(); });
+    draw();
+    // one difference at a time between the tuned lens and V-Read (the paper's appendix table)
+    const R = [
+      ["tuned lens, 1.1M tokens", 0.829, "3.06", C.ochre],
+      ["tuned lens, 65.7M tokens", 0.828, "–", C.ochre],
+      ["V-Read's objective, solved by SGD", 0.831, "12.17", C.gray],
+      ["V-Read, closed form", 0.892, "4.13", C.clay],
+      ["tuned lens started at V-Read", 0.893, "2.89", C.ochre, C.clayDk],
+    ];
+    const lo = 0.8, hi = 0.9, pos = (v) => (100 * (v - lo) / (hi - lo)).toFixed(1) + "%";
+    const tb = h("table", { class: "fa-dots" });
+    tb.append(h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", { class: "trk" }, h("div", { class: "ax" }, ...[0.8, 0.85, 0.9].map((v) => h("span", { style: `left:${pos(v)}` }, v.toFixed(2))))), h("th", { class: "num" }, "AUROC"), h("th", { class: "num" }, "KL"))));
+    const body = h("tbody");
+    R.forEach(([nm, v, kl, col, ring]) => body.append(h("tr", {}, h("td", { class: "nm" }, nm),
+      h("td", { class: "trk" }, h("div", {}, h("i", { style: `left:${pos(v)};background:${col}${ring ? `;box-shadow:0 0 0 2.5px ${ring}` : ""}` }))),
+      h("td", { class: "num" }, v.toFixed(3)), h("td", { class: "num" }, kl))));
+    tb.append(body);
+    $("#far-real").append(tb);
+  })();
+
+  /* -------------------------------------------------- formula analysis: where V-Write's path starts (Figure 18) */
+  (function faStart() {
+    if (!$("#fas-chart")) return;
+    // the paper's appendix tables: fall in the answer margin, top 20% of image tokens removed (Qwen3-VL-8B-Instruct, 888 COCO photographs)
+    const SCH = [["attn", "attention removal"], ["other", "another picture's states"], ["noise", "matched noise"], ["zero", "zero state"], ["inpaint", "pixel inpainting"], ["grey", "pixel grey"]];
+    const ST = [
+      ["picture mean, 8 steps (V-Write)", [3.84, 3.92, 4.19, 4.91, 6.96, 7.64], C.clay],
+      ["dataset mean, 8 steps", [3.48, 3.95, 3.83, 4.45, 6.80, 7.34], C.gray],
+      ["blurred picture, 8 steps", [3.43, 3.62, 3.77, 4.52, 6.62, 7.23], C.gray],
+      ["another picture, 8 steps", [3.19, 3.67, 3.59, 4.25, 6.07, 6.68], C.gray],
+      ["zero state, 8 steps", [1.52, 1.87, 2.01, 3.28, 3.37, 3.93], C.slate],
+      ["zero state, 64 steps", [1.86, 2.16, 2.35, 3.52, 3.77, 4.26], C.slate],
+    ];
+    let k = 0;
+    function left() {
+      const vmax = Math.max(...ST.map((r) => r[1][k])) * 1.04, ref = ST[0][1][k];
+      const tb = h("table", { class: "fa-bars" });
+      ST.forEach(([nm, v, col]) => tb.append(h("tr", { class: col === C.clay ? "on" : "" }, h("td", { class: "nm" }, nm),
+        h("td", { class: "trk" }, h("div", {}, h("i", { style: `width:${(100 * v[k] / vmax).toFixed(1)}%;background:${col}` }))),
+        h("td", { class: "num" }, v[k].toFixed(2)), h("td", { class: "num sh" }, Math.round(100 * v[k] / ref) + "%"))));
+      const host = $("#fas-chart"); host.innerHTML = ""; host.append(tb);
+    }
+    tabs($("#fas-scheme"), SCH.map(([v, l], i) => [String(i), l]), "0", (v) => { k = +v; left(); }, "chip");
+    left();
+    // four models: from the picture mean with 8 or 32 steps, from zero with 64 (results/checks/vwrite_ablation.json)
+    const AB = {
+      "Qwen3-VL-8B": { m8: { fall: [3.84, 3.12, 4.76], agree: [0.30, 0.23, 0.35] }, m32: { fall: [3.79, 3.04, 4.67], agree: [0.30, 0.23, 0.36] }, z64: { fall: [2.11, 1.44, 2.93], agree: [0.09, 0.02, 0.16] } },
+      "Qwen3.5-27B": { m8: { fall: [1.63, 1.20, 2.10], agree: [0.42, 0.36, 0.49] }, m32: { fall: [1.72, 1.30, 2.17], agree: [0.43, 0.35, 0.49] }, z64: { fall: [1.18, 0.84, 1.57], agree: [0.31, 0.24, 0.39] } },
+      "gemma-4-26B-A4B": { m8: { fall: [4.07, 3.11, 5.12], agree: [0.38, 0.32, 0.43] }, m32: { fall: [4.07, 3.13, 5.16], agree: [0.38, 0.32, 0.43] }, z64: { fall: [2.32, 1.66, 2.98], agree: [0.33, 0.27, 0.39] } },
+      "InternVL3.5-8B": { m8: { fall: [1.59, 1.30, 1.92], agree: [0.36, 0.30, 0.41] }, m32: { fall: [1.59, 1.30, 1.88], agree: [0.36, 0.30, 0.41] }, z64: { fall: [0.74, 0.54, 0.96], agree: [0.14, 0.08, 0.20] } },
+    };
+    const VAR = [["m8", "mean, 8 steps", C.clay], ["m32", "mean, 32 steps", C.clayDk], ["z64", "zero, 64 steps", C.slate]];
+    let metric = "fall";
+    function right() {
+      const vmax = metric === "fall" ? 5.5 : 0.55;
+      const tb = h("table", { class: "fa-bars ci" });
+      Object.entries(AB).forEach(([mod, d]) => {
+        VAR.forEach(([key, nm, col], j) => {
+          const [v, l, u] = d[key][metric], p = (x) => (100 * x / vmax).toFixed(1) + "%";
+          tb.append(h("tr", { class: j === 0 ? "first" : "" }, h("td", { class: "md" }, j === 0 ? mod : ""), h("td", { class: "nm" }, nm),
+            h("td", { class: "trk" }, h("div", {}, h("i", { style: `width:${p(v)};background:${col}` }), h("b", { style: `left:${p(l)};width:calc(${p(u)} - ${p(l)})` }))),
+            h("td", { class: "num" }, v.toFixed(2))));
+        });
+      });
+      const host = $("#fas-abl"); host.innerHTML = ""; host.append(tb);
+    }
+    bindSeg($("#fas-metric"), (v) => { metric = v; right(); });
+    right();
+  })();
+
+  /* -------------------------------------------------- formula analysis: putting part of a picture back (Figure 19) */
+  (function faSquare() {
+    if (!$("#faq-g")) return;
+    const A0 = 1, B0 = 0.6;
+    let w = 0.5, rho = 1, kap = 3, form = "one";
+    const J = { one: (t, s) => t * s, flip: (t, s) => 3 * t * s * (t - s) };
+    const Jt = { one: (t, s) => s, flip: (t, s) => 6 * t * s - 3 * s * s };
+    const Js = { one: (t, s) => t, flip: (t, s) => 3 * t * t - 6 * t * s };
+    const Jts = { one: () => 1, flip: (t, s) => 6 * t - 6 * s };
+    const g = (t, s) => A0 * t + B0 * rho * s + rho * kap * J[form](t, s) + 4 * w * t * (t - 1);
+    const gt = (t, s) => A0 + rho * kap * Jt[form](t, s) + 4 * w * (2 * t - 1);
+    const gs = (t, s) => B0 * rho + rho * kap * Js[form](t, s);
+    const gts = (t, s) => rho * kap * Jts[form](t, s);
+    function quantities() {
+      const K = 400; let pE = 0, pR = 0;
+      for (let i = 0; i < K; i++) { const a = (i + 0.5) / K; pE += gt(a, a) / K; pR += gs(a, a) / K; }
+      const n = 200; let tri = 0, sup = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        if (i > j) continue; // t index i, s index j: keep t ≤ s
+        const t = (i + 0.5) / n, s_ = (j + 0.5) / n, v = gts(t, s_);
+        tri += (i === j ? 0.5 : 1) * v / (n * n); sup = Math.max(sup, Math.abs(v));
+      }
+      const meas = g(1, 1) - g(0, 1), I = g(1, 1) - g(0, 1) - g(1, 0) + g(0, 0);
+      return { pE, pR, meas, gap: meas - pE, tri, bound: sup / 2, I, gapR: g(1, 1) - g(1, 0) - pR };
+    }
+    // colour ramps
+    const mix = (c1, c2, f) => c1.map((v, i) => Math.round(v + (c2[i] - v) * f));
+    const SEQ = [[250, 246, 239], [233, 190, 140], [154, 67, 41]];
+    const seq = (f) => (f < 0.5 ? mix(SEQ[0], SEQ[1], f * 2) : mix(SEQ[1], SEQ[2], (f - 0.5) * 2));
+    const POS = [191, 91, 61], NEG = [69, 96, 118], WHITE = [255, 255, 255];
+    const div = (f) => (f >= 0 ? mix(WHITE, POS, 0.8 * Math.min(1, f)) : mix(WHITE, NEG, 0.8 * Math.min(1, -f)));
+    const RES = 72, off = document.createElement("canvas"); off.width = off.height = RES;
+    function heat(fn, ramp) {
+      const ctx = off.getContext("2d"), im = ctx.createImageData(RES, RES);
+      const vals = []; let lo = Infinity, hi = -Infinity, amax = 0;
+      for (let r = 0; r < RES; r++) for (let c = 0; c < RES; c++) {
+        const t = (c + 0.5) / RES, s_ = 1 - (r + 0.5) / RES, v = fn(t, s_);
+        vals.push(v); lo = Math.min(lo, v); hi = Math.max(hi, v); amax = Math.max(amax, Math.abs(v));
+      }
+      vals.forEach((v, i) => {
+        const col = ramp === "seq" ? seq(hi - lo < 1e-9 ? 0.3 : (v - lo) / (hi - lo)) : div(amax < 1e-9 ? 0 : v / amax);
+        im.data.set([...col, 255], i * 4);
+      });
+      ctx.putImageData(im, 0, 0);
+      return { url: off.toDataURL(), lo, hi, amax };
+    }
+    // contour lines of the score by marching squares
+    function contours(fn, levels, P) {
+      const n = 48, V = [];
+      for (let j = 0; j <= n; j++) { V.push([]); for (let i = 0; i <= n; i++) V[j].push(fn(i / n, j / n)); }
+      let d = "";
+      for (const L of levels) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const c = [[i, j, V[j][i]], [i + 1, j, V[j][i + 1]], [i + 1, j + 1, V[j + 1][i + 1]], [i, j + 1, V[j + 1][i]]], pts = [];
+        for (let e = 0; e < 4; e++) {
+          const [x1, y1, a] = c[e], [x2, y2, b] = c[(e + 1) % 4];
+          if ((a - L) * (b - L) < 0) { const f = (L - a) / (b - a); pts.push([(x1 + f * (x2 - x1)) / n, (y1 + f * (y2 - y1)) / n]); }
+        }
+        for (let q = 0; q + 1 < pts.length; q += 2) d += `M${P.x(pts[q][0]).toFixed(1)},${P.y(pts[q][1]).toFixed(1)}L${P.x(pts[q + 1][0]).toFixed(1)},${P.y(pts[q + 1][1]).toFixed(1)}`;
+      }
+      return d;
+    }
+    const SIDE = 206, M = { l: 34, r: 16, t: 24, b: 44 }, VW = M.l + SIDE + M.r, VH = M.t + SIDE + M.b;
+    const P = { x: (t) => M.l + t * SIDE, y: (s_) => M.t + (1 - s_) * SIDE };
+    function frame(id, aria) {
+      const svg = s("svg", { viewBox: `0 0 ${VW} ${VH}`, role: "img", "aria-label": aria });
+      const host = $(id); host.innerHTML = ""; host.append(svg);
+      return svg;
+    }
+    function axes(svg, xl, yl, ticks = true) {
+      svg.append(s("rect", { x: M.l, y: M.t, width: SIDE, height: SIDE, fill: "none", stroke: C.faint, "stroke-width": 1 }));
+      if (ticks) [[0, "0"], [1, "1"]].forEach(([v, tx]) => {
+        svg.append(s("text", { x: P.x(v), y: M.t + SIDE + 14, "text-anchor": "middle" }, tx));
+        svg.append(s("text", { x: M.l - 6, y: P.y(v) + 4, "text-anchor": "end" }, tx));
+      });
+      svg.append(s("text", { x: M.l + SIDE / 2, y: VH - 8, "text-anchor": "middle" }, xl));
+      svg.append(s("text", { x: 12, y: M.t + SIDE / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${M.t + SIDE / 2})` }, yl));
+    }
+    function tag(svg, x, y, txt, anchor) {
+      const t = s("text", { x, y, "text-anchor": anchor, style: `fill:${C.ink};font-size:11px` }, txt);
+      svg.append(t);
+      const bb = t.getBBox();
+      svg.insertBefore(s("rect", { x: bb.x - 3, y: bb.y - 1, width: bb.width + 6, height: bb.height + 2, rx: 3, fill: "#fff", opacity: 0.9 }), t);
+    }
+    function arrow(svg, x1, y1, x2, y2, col, wd, dash) {
+      svg.append(s("line", { x1, y1, x2, y2, stroke: "#fff", "stroke-width": wd + 3, "stroke-linecap": "round", opacity: 0.8 }));
+      svg.append(s("line", { x1, y1, x2, y2, stroke: col, "stroke-width": wd, "stroke-dasharray": dash || null, "stroke-linecap": "round" }));
+      const ang = Math.atan2(y2 - y1, x2 - x1), L = 10;
+      svg.append(s("path", { d: `M${x2},${y2}L${x2 - L * Math.cos(ang - 0.4)},${y2 - L * Math.sin(ang - 0.4)}L${x2 - L * Math.cos(ang + 0.4)},${y2 - L * Math.sin(ang + 0.4)}Z`, fill: col }));
+    }
+    const f3 = (v) => (Math.abs(v) < 5e-4 ? "0.000" : fmt(v, 3));
+    function draw() {
+      $("#faq-wlbl").textContent = `w = ${w.toFixed(2)}`;
+      $("#faq-rlbl").textContent = `ρ = ${rho.toFixed(2)}`;
+      $("#faq-klbl").textContent = `κ = ${kap.toFixed(2)}`;
+      // score surface
+      let svg = frame("#faq-g", "Score over the square of an edit");
+      const H1 = heat(g, "seq");
+      svg.append(s("image", { href: H1.url, x: M.l, y: M.t, width: SIDE, height: SIDE, preserveAspectRatio: "none" }));
+      if (H1.hi - H1.lo > 1e-6) {
+        const lev = []; for (let q = 1; q < 8; q++) lev.push(H1.lo + (H1.hi - H1.lo) * q / 8);
+        svg.append(s("path", { d: contours(g, lev, P), stroke: "rgba(32,32,29,0.28)", "stroke-width": 0.8, fill: "none" }));
+      }
+      axes(svg, "t: edited tokens E", "s: the rest R", false);
+      arrow(svg, P.x(0), P.y(0), P.x(1) - 4, P.y(1) + 4, C.clayDk, 3);
+      arrow(svg, P.x(0), P.y(1), P.x(1) - 6, P.y(1), C.ink, 2.2, "5 4");
+      [[0, 0], [1, 1], [0, 1], [1, 0]].forEach(([t, s_]) => svg.append(s("circle", { cx: P.x(t), cy: P.y(s_), r: 4, fill: C.ink, stroke: "#fff", "stroke-width": 1.5 })));
+      tag(svg, P.x(0) - 6, P.y(0) + 17, "source", "start");
+      tag(svg, P.x(1) + 6, P.y(1) - 9, "edited", "end");
+      tag(svg, P.x(0) - 6, P.y(1) - 9, "E put back", "start");
+      tag(svg, P.x(1) + 6, P.y(0) + 17, "R put back", "end");
+      // interaction
+      svg = frame("#faq-x", "Mixed derivative over the square");
+      const H2 = heat(gts, "div");
+      svg.append(s("image", { href: H2.url, x: M.l, y: M.t, width: SIDE, height: SIDE, preserveAspectRatio: "none" }));
+      axes(svg, "t: edited tokens E", "s: the rest R");
+      svg.append(s("path", { d: `M${P.x(0)},${P.y(0)}L${P.x(0)},${P.y(1)}L${P.x(1)},${P.y(1)}Z`, fill: "none", stroke: C.ink, "stroke-width": 2 }));
+      tag(svg, P.x(0.05), P.y(0.72), "gap = ∫∫ over", "start");
+      tag(svg, P.x(0.05), P.y(0.72) + 15, "this triangle", "start");
+      if (H2.amax < 1e-9) tag(svg, P.x(0.95), P.y(0.12), "no interaction", "end");
+      // the two integrands
+      svg = frame("#faq-i", "Integrands along the two paths");
+      const n = 80, T = [...Array(n + 1)].map((_, i) => i / n);
+      const fd = T.map((t) => gt(t, t)), fu = T.map((t) => gt(t, 1));
+      let lo = Math.min(0, ...fd, ...fu), hi = Math.max(0, ...fd, ...fu); const pad = (hi - lo) * 0.1 || 1; lo -= pad; hi += pad;
+      const yy = (v) => M.t + (1 - (v - lo) / (hi - lo)) * SIDE;
+      svg.append(s("rect", { x: M.l, y: M.t, width: SIDE, height: SIDE, fill: "#fff", stroke: C.faint }));
+      const step = niceStep((hi - lo) / 4);
+      for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+        svg.append(s("line", { x1: M.l, x2: M.l + SIDE, y1: yy(v), y2: yy(v), stroke: Math.abs(v) < 1e-9 ? C.gray : C.grid }));
+        svg.append(s("text", { x: M.l - 6, y: yy(v) + 4, "text-anchor": "end" }, (Math.round(v * 10) / 10).toString()));
+      }
+      // shaded gap, split by sign
+      for (let i = 0; i < n; i++) {
+        const x1 = P.x(T[i]), x2 = P.x(T[i + 1]), dif = (fu[i] + fu[i + 1] - fd[i] - fd[i + 1]) / 2;
+        if (Math.abs(dif) < 1e-9) continue;
+        svg.append(s("path", { d: `M${x1},${yy(fd[i])}L${x2},${yy(fd[i + 1])}L${x2},${yy(fu[i + 1])}L${x1},${yy(fu[i])}Z`, fill: dif > 0 ? C.clay : C.slate, opacity: 0.22 }));
+      }
+      const line = (Y) => T.map((t, i) => (i ? "L" : "M") + P.x(t).toFixed(1) + "," + yy(Y[i]).toFixed(1)).join("");
+      svg.append(s("path", { d: line(fd), fill: "none", stroke: C.clayDk, "stroke-width": 2.6 }));
+      svg.append(s("path", { d: line(fu), fill: "none", stroke: C.ink, "stroke-width": 2, "stroke-dasharray": "5 4" }));
+      [[0, "0"], [1, "1"]].forEach(([v, tx]) => svg.append(s("text", { x: P.x(v), y: M.t + SIDE + 14, "text-anchor": "middle" }, tx)));
+      svg.append(s("text", { x: M.l + SIDE / 2, y: VH - 8, "text-anchor": "middle" }, "position along the path, t"));
+      svg.append(s("text", { x: 12, y: M.t + SIDE / 2, "text-anchor": "middle", transform: `rotate(-90 12 ${M.t + SIDE / 2})` }, "∂g/∂t"));
+      // numbers
+      const Q = quantities();
+      const E = "<i>E</i>", Rr = "<i>R</i>", I = "<i>I</i><sub>□</sub>", gt_ = "<i>g</i><sub><i>t</i></sub>", gts_ = "<i>g</i><sub><i>ts</i></sub>";
+      const rows = [
+        [`V-Write's sum over ${E}`, `∫ ${gt_}(α, α) dα along the diagonal`, f3(Q.pE)],
+        [`measured effect of putting ${E} back`, "<i>g</i>(1, 1) − <i>g</i>(0, 1)", f3(Q.meas)],
+        ["gap", "measured − V-Write", f3(Q.gap), "on"],
+        ["interaction over the triangle", `∬ ${gts_} over <i>t</i> ≤ <i>s</i>`, f3(Q.tri), "on"],
+        ["bound on the gap", `½ sup |${gts_}| over <i>t</i> ≤ <i>s</i>`, Q.bound.toFixed(3)],
+        [`four-corner interaction ${I}`, "<i>g</i>(1, 1) − <i>g</i>(0, 1) − <i>g</i>(1, 0) + <i>g</i>(0, 0)", f3(Q.I)],
+        [`V-Write's gaps for ${E} and for ${Rr}`, `they sum to ${I}`, `${f3(Q.gap)}  and  ${f3(Q.gapR)}`],
+        [`Shapley split's gaps for ${E} and for ${Rr}`, `each ${I} / 2`, `${f3(Q.I / 2)}  and  ${f3(Q.I / 2)}`],
+      ];
+      const tb = $("#faq-tab"); tb.innerHTML = "";
+      tb.append(h("thead", {}, h("tr", {}, h("th", {}, "quantity"), h("th", {}, "from the surface"), h("th", {}, "value"))));
+      const bd = h("tbody");
+      rows.forEach(([a, b, v, cls]) => bd.append(h("tr", { class: cls || "" }, h("td", { html: a }), h("td", { class: "fm", html: b }), h("td", { class: "num" }, v))));
+      tb.append(bd);
+      let msg;
+      if (rho === 0) msg = `The edit stays on its own tokens: Δ<sub><i>R</i></sub> = 0, nothing changes along <i>s</i>, and V-Write's sum over ${E} equals the measured effect of putting ${E} back (gap ${f3(Q.gap)}), whatever the curvature within ${E}.`;
+      else if (kap === 0) msg = w !== 0
+        ? `The surface is curved within ${E} but has no ${E} × ${Rr} interaction. The curvature bends both paths the same way and cancels, so the gap is ${f3(Q.gap)}.`
+        : `With no curvature the surface is a plane, and every path gives the same split.`;
+      else if (form === "one") msg = `The interaction has one sign, so the gap is half the four-corner interaction (${f3(Q.gap)} against ${I} = ${f3(Q.I)}). Putting back ${Rr} misses by the same amount, and no map whose scores add up can do better than ${I} / 2 on both; here V-Write coincides with the Shapley split.`;
+      else msg = `The interaction changes sign across the diagonal, so the four corners cancel (${I} = ${f3(Q.I)}) and the Shapley split would match both restorations, yet V-Write's diagonal misses by ${f3(Q.gap)}. The corners alone do not show how much the path matters; the bound, which looks at the size of ${gts_} rather than its sum, still covers the gap.`;
+      $("#faq-sum").innerHTML = msg;
+    }
+    const PRE = [
+      ["local", "the edit stays local", { w: 1, rho: 0, kap: 3, form: "one" }],
+      ["within", "curved within E only", { w: 1.2, rho: 1, kap: 0, form: "one" }],
+      ["one", "interaction of one sign", { w: 0.5, rho: 1, kap: 3, form: "one" }],
+      ["flip", "interaction that changes sign", { w: 0, rho: 1, kap: 3, form: "flip" }],
+    ];
+    function set(p) {
+      ({ w, rho, kap, form } = p);
+      $("#faq-w").value = Math.round(100 * w); $("#faq-r").value = Math.round(100 * rho); $("#faq-k").value = Math.round(100 * kap);
+      $$("button", $("#faq-form")).forEach((b) => b.classList.toggle("on", b.dataset.v === form));
+      draw();
+    }
+    tabs($("#faq-pre"), PRE.map(([k, l]) => [k, l]), "one", (k) => set(PRE.find((p) => p[0] === k)[2]), "chip");
+    const unpick = () => $$(".chip", $("#faq-pre")).forEach((b) => b.classList.remove("on"));
+    $("#faq-w").addEventListener("input", (e) => { w = +e.target.value / 100; unpick(); draw(); });
+    $("#faq-r").addEventListener("input", (e) => { rho = +e.target.value / 100; unpick(); draw(); });
+    $("#faq-k").addEventListener("input", (e) => { kap = +e.target.value / 100; unpick(); draw(); });
+    bindSeg($("#faq-form"), (v) => { form = v; unpick(); draw(); });
+    set(PRE[2][2]);
   })();
 
 })();
