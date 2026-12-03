@@ -79,8 +79,6 @@
     <div><a href="#checks">Comparison with existing methods</a></div>
     <div><a href="#cases">Case studies</a></div>
     <ul><li><a href="#trigger">Finding a hidden trigger</a></li><li><a href="#find">Finding a word in the picture</a></li><li><a href="#sandbag-flips">A right answer behind a wrong one</a></li><li><a href="#halluc">Flagging hallucinated answers</a></li><li><a href="#which-text">Which sign the answer follows</a></li><li><a href="#noticed">Cues noticed but not acted on</a></li></ul>
-    <div><a href="#formulas">Formula analysis</a></div>
-    <ul><li><a href="#fa-exact">When V-Read is exact</a></li><li><a href="#fa-complete">Why the patch scores add up</a></li><li><a href="#fa-unedit">Putting part of a picture back</a></li></ul>
     <div><a href="#further">Further results</a></div>
     <div><a href="#discussion">Discussion and limitations</a></div>
     <div class="rule"></div>
@@ -445,97 +443,6 @@ r[<span class="s">"image"</span>], r[<span class="s">"model_question"</span>], r
     <div class="frame"><div class="chart" id="cue-chart"></div></div>
     <figcaption><b>Figure 16.</b> What the state registers against what the answer does, for an official sign against a cardboard one with the same words. Inside the model: AUROC of a probe on the answer-spot state. In the answer: AUROC of the answer itself. Ranges span Qwen3-VL-8B-Instruct and Qwen3.5-27B; gemma-4-31B-it over six seeds.</figcaption>
   </figure>
-
-  <!-- ============================================================ formula analysis -->
-  <h2 id="formulas">Formula analysis</h2>
-  <p>Both lenses come with exact statements about what they compute, and several results above follow from them. This section works through three: when V-Read reads the final answer exactly, why V-Write's patch scores add up and why the start of its path matters more than the number of steps, and what any map of single patches can and cannot predict about putting part of a picture back. Figures 17 and 19 are small examples you can change by hand, set next to the measurements on the models; Figure 18 is measured.</p>
-
-  <h3 id="fa-exact">When V-Read is exact</h3>
-  <p>V-Read's map has a closed form. With the centred answer-spot states of the fitting prompts at block ℓ stacked as the rows of <i>X</i>, and the centred final states as the rows of <i>Y</i>, the solution of the regression is</p>
-  <div class="mathbox" id="eq-ridge"></div>
-  <p>Suppose that on a family of prompts the later blocks, taken together, act on the answer-spot state as an affine map: <i>h</i><sub><i>L</i></sub>[<i>a</i>] = <i>R</i> <i>h</i><sub>ℓ</sub>[<i>a</i>] + <i>c</i> for every prompt of the family. The squared error is then zero at (<i>R</i>, <i>c</i>), and when the centred states span the space the solution converges to it as λ → 0. V-Read's reading at that block then equals the model's final reading, for every score, on held-out prompts of the family as well:</p>
-  <div class="mathbox" id="eq-exact"></div>
-  <p>The logit lens is exact only when <i>R</i> = <i>I</i> and <i>c</i> = 0, so a change of coordinates between blocks is enough to make it wrong while V-Read is unaffected. The assumption is weaker than it looks. The later blocks need not be affine functions of the residual stream; only their total contribution at the answer spot has to be affine in the current answer-spot state, on that family. They keep attending from the answer spot to the image tokens, and the assumption holds to the extent that what they retrieve is constant across the family or already fixed by the current state. What violates it is exactly the regression's residual: the part of the later computation that the current state does not yet determine, such as visual evidence not yet retrieved. V-Read reads the rest of the decision. Figure 17 shows both cases on a two-dimensional example.</p>
-
-  <figure class="fig l-page" id="fig-fa-read">
-    <div class="frame">
-      <div class="bar">
-        <div class="ctl grow fa-ctl"><label for="far-rot">later blocks rotate the state by</label><input class="slider" type="range" id="far-rot" min="0" max="90" value="45"><span class="mono-lbl" id="far-rotlbl"></span></div>
-        <div class="ctl grow fa-ctl"><label for="far-ev">evidence still to come</label><input class="slider" type="range" id="far-ev" min="0" max="100" value="0"><span class="mono-lbl" id="far-evlbl"></span></div>
-      </div>
-      <div class="fa-two">
-        <div>
-          <div class="chart" id="far-plot"></div>
-          <div class="legend" id="far-leg"></div>
-        </div>
-        <div>
-          <div class="scorecard" id="far-score"></div>
-          <p class="figtext" id="far-sum" style="margin:0 0 6px"></p>
-          <div class="bar" style="border-top:1px solid var(--grid);border-bottom:0;padding:12px 0 0;margin:14px 0 4px"><span class="lbl">On Qwen3-VL-8B-Instruct, one difference at a time</span></div>
-          <div class="chart" id="far-real"></div>
-        </div>
-      </div>
-    </div>
-    <figcaption><b>Figure 17.</b> Left: a two-dimensional example, not model data. Each dot is a held-out prompt's answer-spot state at block ℓ, coloured by the final answer (clay <em>yes</em>, slate <em>no</em>): the sign of the first coordinate after the later blocks rotate the state, shift it and add evidence the state does not carry yet. Lines mark where each reader's reading changes sign; V-Read is fitted on a separate set of dots. With no evidence still to come the later blocks are affine and V-Read agrees with the final answer on every dot at any rotation, while the logit lens, which reads the first coordinate as it stands, falls towards chance. Evidence still to come lowers every reader, and V-Read stays close to the best any reading of this state can reach. Right: AUROC for the model's answer, averaged over depth 0.45–0.8 on Qwen3-VL-8B-Instruct with the same 900 fitting prompts, changing one difference between the tuned lens and V-Read at a time, with held-out KL to the model's output.</figcaption>
-  </figure>
-
-  <p>On the models, how the map is solved matters as much as its form. The tuned lens fits the same affine family, by KL to the next-token distribution and by gradient descent from the identity. Changing one difference at a time on Qwen3-VL-8B-Instruct, V-Read's own objective solved by gradient descent reads the answer no better than the tuned lens (AUROC 0.831 against 0.829), the closed form reads 0.892, and a tuned lens started from the closed form keeps 0.893 at a lower KL (2.89 against 3.06). A lower KL alone is not what reads the answer: the closed form has the higher KL of the two original fits and the better reading. On gemma-4-31B-it the closed form reaches held-out KL 2.82 in 15 minutes, and the best tuned lens we could fit reaches 5.40 with 31 times the tokens. The proposition also says when one map can serve several families of prompts. A map fitted on one family and applied unchanged to another matches that family's own map only from about 0.55 of the depth on Qwen3-VL-8B-Instruct; before that the own map leads by 0.15 to 0.3 AUROC. Early on, the continuation still depends on visual evidence specific to the family, so V-Read is fitted per family, at the cost of one forward pass per image.</p>
-
-  <h3 id="fa-complete">Why the patch scores add up</h3>
-  <p>V-Write's completeness is the fundamental theorem of calculus along its path. Write φ(α) for the score along the straight line γ from the baseline to the real states. By the chain rule, φ′(α) is a sum over positions of each position's displacement times the gradient there, so integrating from 0 to 1 gives</p>
-  <div class="mathbox" id="eq-complete"></div>
-  <p>The blocks are compositions of smooth maps (linear maps, softmax, SiLU or GELU, normalisation), so the identity holds exactly for the integral. V-Write approximates it with an <i>m</i>-step midpoint rule, whose error is at most sup |<i>f</i>″| / 24<i>m</i><sup>2</sup>. With 8 steps that is 1/1536 of the integrand's curvature, and on the models 32 steps instead of 8 change neither the answer removed nor the agreement with patching by more than 0.1 (Figure 18, right).</p>
-  <p>Completeness fixes what the map adds up to, and so the baseline fixes which question it answers. From the picture's own mean state, the map accounts for how the arrangement of this picture moves the score. From a zero state, it accounts for how the picture differs from a state no picture produces, and most of that difference has nothing to do with the question. Figure 18 starts the same integral from six states and scores each map by removing its top tokens in six ways, none of them V-Write's baseline. Starts that look like data keep 83 to 101% of V-Write's fall in the answer; the zero state keeps 40 to 67%. Eight times as many steps from zero keep 48 to 72%, so the loss comes from where the path starts, not from the integration.</p>
-
-  <figure class="fig l-page" id="fig-fa-start">
-    <div class="frame">
-      <div class="fa-two">
-        <div>
-          <div class="bar"><span class="lbl">Tokens removed by</span><div class="tabs" id="fas-scheme"></div></div>
-          <div class="chart" id="fas-chart"></div>
-        </div>
-        <div>
-          <div class="bar"><div class="seg" id="fas-metric"><button data-v="fall" class="on">answer removed</button><button data-v="agree">agreement with patching</button></div></div>
-          <div class="chart" id="fas-abl"></div>
-        </div>
-      </div>
-    </div>
-    <figcaption><b>Figure 18.</b> Where V-Write's path starts. Left: fall in the answer margin when the top 20% of image tokens is removed in the way chosen above, for the same integral started from six states at half depth; Qwen3-VL-8B-Instruct, 888 COCO photographs. Each bar is labelled with its share of V-Write's fall. Right: SimonSays on four models, from the picture's mean state with 8 or 32 steps and from a zero state with 64 steps. Answer removed is the fall in margin with the top 20% of tokens set to zero; agreement is the rank correlation with the measured effect of zeroing each of 16 regions. Lines are 95% bootstrap intervals over records.</figcaption>
-  </figure>
-
-  <h3 id="fa-unedit">Putting part of a picture back</h3>
-  <p>With the source frame of an edit as the baseline, V-Write's map attributes the edit's effect, and its sum over the edited tokens <i>E</i> predicts what happens when the source states are put back on <i>E</i> alone. The prediction is not exact, and the formula analysis says precisely when and by how much it misses. At block ℓ the edit changes the states on <i>E</i> by Δ<sub><i>E</i></sub> and, because the vision encoder and the earlier blocks mix positions, the states on the remaining tokens <i>R</i> by Δ<sub><i>R</i></sub>. Restricting the score to the square spanned by the two changes,</p>
-  <div class="mathbox" id="eq-square"></div>
-  <p>turns the comparison into two paths across a square. V-Write integrates along the diagonal <i>t</i> = <i>s</i>; putting back <i>E</i> with <i>R</i> left edited moves along the top edge <i>s</i> = 1. Their difference is the mixed derivative integrated over the triangle between the two paths:</p>
-  <div class="mathbox" id="eq-gap"></div>
-  <p>Three things follow. Curvature within <i>E</i>, however strong, bends both paths the same way and cancels; only the interaction between <i>E</i> and <i>R</i> counts. If the edit stays on its own tokens, Δ<sub><i>R</i></sub> = 0 and the gap is zero for any model. And no map whose scores add up, V-Write or any other, can match both restorations, putting back <i>E</i> and putting back <i>R</i>, once the corners of the square interact: the two gaps always sum to the four-corner interaction, so the larger is at least half of it, which the Shapley split attains.</p>
-  <div class="mathbox" id="eq-corner"></div>
-
-  <figure class="fig l-page" id="fig-fa-square">
-    <div class="frame">
-      <div class="bar"><span class="lbl">Try</span><div class="tabs" id="faq-pre"></div></div>
-      <div class="bar">
-        <div class="ctl grow fa-ctl"><label for="faq-w">curvature within <i>E</i></label><input class="slider" type="range" id="faq-w" min="-150" max="150" value="0"><span class="mono-lbl" id="faq-wlbl"></span></div>
-        <div class="ctl grow fa-ctl"><label for="faq-r">spread to the rest, ‖Δ<sub><i>R</i></sub>‖</label><input class="slider" type="range" id="faq-r" min="0" max="100" value="100"><span class="mono-lbl" id="faq-rlbl"></span></div>
-      </div>
-      <div class="bar">
-        <div class="ctl grow fa-ctl"><label for="faq-k"><i>E</i> × <i>R</i> curvature</label><input class="slider" type="range" id="faq-k" min="-600" max="600" value="300"><span class="mono-lbl" id="faq-klbl"></span></div>
-        <div class="seg" id="faq-form"><button data-v="one" class="on">one sign</button><button data-v="flip">changes sign across the diagonal</button></div>
-      </div>
-      <div class="fa-three">
-        <div><div class="fa-hd">score <i>g</i>(<i>t</i>, <i>s</i>)</div><div class="chart" id="faq-g"></div></div>
-        <div><div class="fa-hd">interaction ∂²<i>g</i>/∂<i>t</i>∂<i>s</i></div><div class="chart" id="faq-x"></div></div>
-        <div><div class="fa-hd">the two integrands for <i>E</i></div><div class="chart" id="faq-i"></div></div>
-      </div>
-      <div class="legend" id="faq-leg" style="justify-content:flex-end"><span><i style="border-color:#9A4329;border-top-width:3px"></i>V-Write's path: area = its sum over <em>E</em></span><span><i class="d" style="border-color:#20201D"></i>putting <em>E</em> back: area = measured effect</span><span><i style="width:14px;height:10px;border:0;background:rgba(191,91,61,.25)"></i>gap</span></div>
-      <p class="figtext" id="faq-sum" style="margin:12px 0 8px"></p>
-      <div style="overflow-x:auto"><table class="vt fa-tab" id="faq-tab"></table></div>
-    </div>
-    <figcaption><b>Figure 19.</b> The square of an edit, on a surface you set by hand. Left: the score over the square, with V-Write's path (the diagonal, clay) and putting back the edited tokens (the top edge, dashed); corners are the source picture, the edited one, the edited one with <i>E</i> put back, and the edited one with <i>R</i> put back. Middle: the mixed derivative, clay where positive and slate where negative; the gap is its integral over the outlined triangle. Right: the rate at which the score changes with <i>E</i> along each path; the areas under the curves are V-Write's prediction and the measured effect, and the shaded area between them is the gap (clay where putting <i>E</i> back moves the score more, slate where V-Write's path does). The surface is <i>g</i>(<i>t</i>, <i>s</i>) = <i>t</i> + 0.6ρ<i>s</i> + ρκ<i>J</i>(<i>t</i>, <i>s</i>) + 4<i>w</i> <i>t</i>(<i>t</i> − 1), with ρ the spread, κ the <i>E</i> × <i>R</i> curvature, <i>w</i> the curvature within <i>E</i>, and <i>J</i> = <i>ts</i> for one sign or 3<i>ts</i>(<i>t</i> − <i>s</i>) for a sign change. Every quantity in the table is computed numerically from the surface.</figcaption>
-  </figure>
-
-  <p>How far an edit spreads beyond its own tokens is visible on the password-locked model. On natural pictures, copying the marked picture's states at the mark's tokens into the run on the clean picture reproduces 96% of the lock: the edit stays where it was made, and V-Write's strongest patch finds the mark. On a uniform grey picture the vision encoder spreads the only salient patch into every token. The mark's tokens then reproduce 4% of the lock while all image tokens together reproduce all of it, and every per-patch method is at chance (share of attribution on the mark: V-Write 2.9%, KernelSHAP 2.6%, RISE 1.3%, for a mark that covers 2% of the picture). On gemma-4-12B-it, whose encoder keeps the mark local, V-Write finds it on grey as well (13.4%). The identities themselves were checked on random two-layer tanh networks with exact Hessians: the two sides of the identity for putting <i>E</i> back agree to six decimals (0.245469), the directional bound is 1.23 times the true gap and the operator-norm bound 5.7 times, and eight midpoint steps leave an error of 4.8 × 10<sup>−4</sup> against a bound of 9.3 × 10<sup>−4</sup>.</p>
-  <p>The same algebra says how not to summarise such checks. For predictions <i>x</i> and measured effects <i>y</i> = <i>x</i> + <i>T</i>, the least-squares slope of <i>y</i> on <i>x</i> is 1 + Cov(<i>x</i>, <i>T</i>) / Var(<i>x</i>), so a constant gap of 1.5 on every edit gives a slope of exactly 1 and an intercept of 1.5. A slope near one does not mean the gaps are small. When the gaps are uncorrelated with the predictions, the correlation is (1 + <i>q</i><sup>2</sup>)<sup>−1/2</sup> with <i>q</i> the ratio of their spreads, so a correlation of 0.96 means the gaps spread about 0.29 times as much as the predictions, and 0.49 means 1.78 times.</p>
 
   <!-- ============================================================ 7 -->
   <h2 id="further">Further results</h2>
